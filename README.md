@@ -1,30 +1,31 @@
-# Practika DWG → Row 3 · Engineering Web App
+# Practika DWG to Excel Row 3
 
-Public, static **GitHub Pages frontend** for the Practika Engineering CAD Row 3 pilot.
+Web app: https://popvarachat.github.io/practika-dwg-row3/
 
-**Live interface:** https://popvarachat.github.io/practika-dwg-row3/
+Choose a DWG, analyze it, then copy the Row 3 values to Excel. The browser connects automatically to the installed local CAD service. There is no Pairing Key field.
 
-The source DWG **is never uploaded to GitHub**. The web app sends it directly to an authorized **local MCP bridge on the engineer's workstation** (127.0.0.1:8770) after the engineer enters a one-time pairing key displayed by the local bridge.
+## Use on an installed workstation
 
-## Scope
-- Upload one DWG, select model / FG if required, see **Excel Row 3 only**.
-- Values have evidence status. Missing or unverified values are left blank when exported.
-- The public website cannot read CAD drawings by itself. A private local MCP server is required.
-- This pilot does not fetch WO from ERP, write the original Excel template, or submit production orders.
-- ENG approval is still required. This is **not an automatic production cutting-list system**.
+1. Open the **Practika DWG Row3** Windows Start menu shortcut. It starts the local services quietly and opens the app.
+2. Choose the DWG and press **วิเคราะห์และสร้าง Row 3**.
+3. Check the result, then copy to cell A3 or download CSV. Missing worksheet columns remain blank so the values stay aligned.
 
-## Privacy & Security
-- Only static HTML, CSS, JS and this README are stored in the public repository.
-- No customer drawings, ERP data, passwords, session tokens, converter binaries, or proprietary engineering rules are committed.
-- The private MCP backend is managed separately and is not accessible from the public Internet.
-- Browsers may prompt for permission to connect to a loopback service.
+The local application is also available at http://127.0.0.1:8770/ while its service is running. GitHub Pages provides the same frontend. A browser may request local-network access when using the GitHub URL.
 
-## Operator flow
-1. Start the authorized local MCP bridge installed by IT.
-2. Open the live interface and paste the temporary pairing key.
-3. Choose DWG, standard and FG as necessary.
-4. Click Connect, then Analyze.
-5. Check the Row 3 values and evidence status; copy or export the confirmed subset.
+## How processing works
 
-### Software boundary
-GitHub Pages is static; it does not execute Python/LibreDWG/MCP tools. Production-wide deployment should use an authenticated private HTTPS backend and explicit permissions, without exposing the ERP or raw MCP service publicly.
+- LibreDWG and ezdxf read CAD text, dimensions and geometry from the uploaded DWG.
+- The private service invokes an actual MCP server on the same workstation.
+- When the measured extraction needs assistance, the installed MechVL local model can inspect a directly rendered CAD image and suggest dimension associations. No PDF preparation is needed.
+- Suggestions from the model remain marked for review and are not silently included in copied/exported values.
+- DWG uploads stay on the local workstation. Source drawings, customer data, models, and service credentials are not stored in this public repository.
+
+## Current scope
+
+Row 3 mapping supports FGKRS-001 and FGKRS-003. FGKRS-004 mapping, ERP SO/WO integration, editing the original Excel workbook, and automatic manufacturing approval are not implemented. A cabinet drawing cannot be mapped to bathroom-partition fields solely by matching similar dimension values.
+
+MechVL is a local assistance component. Large drawings are inspected through a bounded view; this is not verification of the entire drawing. If local AI is unavailable, the CAD extraction result remains usable.
+
+## Repository contents
+
+This public repository contains only the static frontend. The local CAD/MCP engine is maintained privately. The installed workstation needs that engine, its dependencies and CAD converter; GitHub Pages alone does not run local Python or AI.

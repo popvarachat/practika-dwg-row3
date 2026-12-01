@@ -7,79 +7,76 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' http://127.0.0.1:8770; form-action 'none'; object-src 'none'; base-uri 'none'">
   <meta name="theme-color" content="#133452">
   <title>Practika Engineering · DWG to Row 3</title>
-  <meta name="description" content="อ่าน Drawing DWG ผ่าน Private MCP API แล้วแสดงข้อมูลเฉพาะ Excel Row 3 เพื่อให้ Engineer ตรวจรับ">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./app.js" defer></script>
+  <meta name="description" content="แนบ Drawing DWG แล้วอ่านข้อมูลเฉพาะ Excel Row 3 ผ่าน CAD MCP และ AI ในเครื่อง">
+  <link rel="stylesheet" href="./style.css?v=20261201-auto">
+  <script src="./app.js?v=20261201-auto" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-icon" aria-hidden="true">P</span><div><strong>PRACTIKA</strong><small>ENGINEERING AUTOMATION</small></div></div>
-    <span class="tag">CAD MCP • ROW 3</span>
+    <span class="tag">DWG TO ROW 3</span>
   </header>
-
   <main class="shell">
     <section class="hero">
-      <p class="eyebrow">ENGINEERING WORKSPACE / PILOT</p>
+      <p class="eyebrow">ENGINEERING WORKSPACE</p>
       <h1>ถอดแบบ DWG <em>เป็น Excel Row 3</em></h1>
-      <p>แนบ Drawing → ประมวลผลผ่าน MCP บนเครื่องภายใน → คืนข้อมูลเฉพาะช่องรับค่า Row 3 ไม่สร้าง Cutting List และไม่เปลี่ยนต้นฉบับ</p>
-      <div class="pill-row"><span>DWG โดยตรง</span><span>ไม่ผ่าน PDF / OCR</span><span>ENG ตรวจทานก่อนใช้</span></div>
+      <p>แนบแบบ กดวิเคราะห์ แล้วคัดลอกค่าลง Excel ระบบเชื่อมตัวอ่าน CAD บนเครื่องให้อัตโนมัติ</p>
     </section>
-
     <div class="layout">
       <section class="panel input-panel" aria-labelledby="upload-heading">
-        <div class="panel-head"><span class="step">01</span><div><h2 id="upload-heading">เลือก Drawing</h2><p>ไฟล์ DWG ไม่ถูกส่งเข้า GitHub</p></div></div>
-        <label class="drop-zone" id="drop-zone" for="dwg-file">
+        <div class="panel-head"><div><h2 id="upload-heading">เลือก Drawing</h2><p>ประมวลผลไฟล์บนเครื่องนี้</p></div></div>
+        <label class="drop-zone" id="drop-zone" for="dwg-file" tabindex="0" role="button">
           <span class="upload-art" aria-hidden="true">DWG</span>
           <strong id="file-label">คลิกเลือก หรือวางไฟล์ .dwg ที่นี่</strong>
           <small id="file-hint">รองรับ AutoCAD DWG ขนาดไม่เกิน 25 MB</small>
           <span class="choose">เลือกไฟล์ DWG</span>
         </label>
         <input type="file" id="dwg-file" accept=".dwg,application/acad,application/x-acad" hidden>
-
-        <div class="form-grid">
-          <label>มาตรฐาน
-            <select id="standard"><option value="AUTO">ตรวจจาก DWG</option><option value="STD4">STD4</option><option value="STD5">STD5</option></select>
-          </label>
-          <label>FG / ชีต Excel
-            <select id="fg"><option value="AUTO">ตรวจจาก DWG</option><option value="FGKRS-001">FGKRS-001 · ห้องน้ำ</option><option value="FGKRS-003">FGKRS-003 · แผ่นกั้น</option><option value="FGKRS-004">FGKRS-004 · ชุดหน้า *</option></select>
-          </label>
-          <label class="wide">SO (ไม่บังคับ)
-            <input type="text" id="so" placeholder="เช่น SO-26002747" maxlength="40" autocomplete="off">
-          </label>
-        </div>
-        <p class="hint">* FGKRS-004 มีข้อมูลที่พึ่งพา Row 4 ด้วย จึงยังไม่เปิดให้ถอดเป็น Row 3 โดยลำพัง</p>
+        <details class="options">
+          <summary>รายละเอียดแบบ <span>เลือกเพิ่มเมื่อจำเป็น</span></summary>
+          <div class="form-grid">
+            <label>มาตรฐาน
+              <select id="standard"><option value="AUTO">ตรวจจาก DWG</option><option value="STD4">STD4</option><option value="STD5">STD5</option></select>
+            </label>
+            <label>FG / ชีต Excel
+              <select id="fg"><option value="AUTO">ตรวจจาก DWG</option><option value="FGKRS-001">FGKRS-001 · ห้องน้ำ</option><option value="FGKRS-003">FGKRS-003 · แผ่นกั้น</option><option value="FGKRS-004">FGKRS-004 · ชุดหน้า</option></select>
+            </label>
+            <label class="wide">SO (ไม่บังคับ)
+              <input type="text" id="so" placeholder="เช่น SO-XXXXXXXX" maxlength="40" autocomplete="off">
+            </label>
+          </div>
+        </details>
       </section>
-
       <section class="panel bridge-panel" aria-labelledby="bridge-heading">
-        <div class="panel-head"><span class="step">02</span><div><h2 id="bridge-heading">เชื่อม CAD MCP</h2><p>เชื่อมกับบริการ Local ที่ Engineer ได้รับอนุญาต</p></div></div>
-        <div class="status-line"><span class="dot" id="status-dot"></span><span id="bridge-status">ยังไม่ได้ตรวจสอบ MCP บนเครื่อง</span></div>
-        <label>Pairing Key จากโปรแกรม Local Bridge
-          <div class="secret-box"><input type="password" id="bridge-key" placeholder="วางรหัสที่แสดงบนเครื่อง Engineer" spellcheck="false" autocomplete="off"><button type="button" id="toggle-secret" class="icon-btn" aria-label="แสดงหรือซ่อนรหัส">แสดง</button></div>
-        </label>
-        <div class="bridge-actions"><button id="connect-btn" type="button" class="secondary">ทดสอบการเชื่อมต่อ</button><span class="micro">ปลายทางเฉพาะเครื่องนี้ · 127.0.0.1</span></div>
-        <div class="divider"></div>
-        <button id="analyze-btn" type="button" class="primary" disabled><span class="button-icon">✦</span><span id="analyze-text">วิเคราะห์และสร้าง Row 3</span></button>
-        <p id="request-note" role="status" aria-live="polite" class="helper">ต้องเลือก DWG และทดสอบ MCP ก่อนเริ่มวิเคราะห์</p>
+        <div class="panel-head"><div><h2 id="bridge-heading">วิเคราะห์แบบ</h2><p>อ่านขนาด ข้อความ และหลักฐานจาก CAD</p></div></div>
+        <div class="status-line" role="status" aria-live="polite"><span class="dot" id="status-dot"></span><span id="bridge-status">กำลังเชื่อมตัวอ่าน CAD อัตโนมัติ</span></div>
+        <p id="ai-status" class="ai-status"></p>
+        <button id="analyze-btn" type="button" class="primary" disabled><span id="analyze-text">วิเคราะห์และสร้าง Row 3</span></button>
+        <p id="request-note" role="status" aria-live="polite" class="helper">เลือกไฟล์ DWG เพื่อเริ่มวิเคราะห์</p>
+        <div class="bridge-actions">
+          <button id="connect-btn" type="button" class="quiet" hidden>ลองเชื่อมต่ออีกครั้ง</button>
+          <button id="cancel-btn" type="button" class="quiet" hidden>หยุดรอผล</button>
+        </div>
+        <p class="local-note">ไฟล์ DWG อยู่บนเครื่องของคุณ การอ่านผ่าน MCP และ AI ทำงานในเครื่องเดียวกัน</p>
       </section>
     </div>
-
     <section class="panel results" id="results" aria-labelledby="results-heading">
-      <div class="result-top"><div class="panel-head"><span class="step">03</span><div><h2 id="results-heading">ผลลัพธ์เฉพาะ Row 3</h2><p>ข้อมูลจาก CAD และกฎถอดแบบต่อหนึ่งห้อง</p></div></div><span id="result-state" class="result-state">ยังไม่มีผล</span></div>
-      <div class="empty" id="empty-state"><div class="empty-icon">A3</div><strong>ผล Row 3 จะแสดงที่นี่</strong><p>ระบบจะเว้นช่องที่หลักฐาน CAD ไม่พอ แทนการเดาตัวเลข</p></div>
+      <div class="result-top"><div class="panel-head"><div><h2 id="results-heading">ผลลัพธ์เฉพาะ Row 3</h2><p>ค่าของแต่ละช่อง พร้อมสถานะหลักฐาน</p></div></div><span id="result-state" class="result-state">ยังไม่มีผล</span></div>
+      <div class="empty" id="empty-state"><div class="empty-icon">A3</div><strong>ผล Row 3 จะแสดงที่นี่</strong><p>ช่องที่หลักฐานยังไม่ครบจะแสดงเป็นค่าว่าง</p></div>
       <div id="result-body" hidden>
         <div class="row3-scroller"><table class="row3-table" id="row3-table"><thead><tr id="column-heads"></tr></thead><tbody><tr id="column-values"></tr></tbody></table></div>
-        <p class="caption">สีจางหรือเครื่องหมาย † หมายถึงค่าที่ต้องให้ ENG ตรวจรับ ค่าว่างคือข้อมูลที่ยังพิสูจน์ไม่ได้</p>
+        <p class="caption">เครื่องหมาย † แสดงค่าเบื้องต้นที่ยังไม่รวมในการส่งออก</p>
         <div id="evidence" class="evidence" aria-live="polite"></div>
+        <div id="ai-result" class="ai-result" hidden></div>
         <div class="result-actions">
-          <button id="copy-btn" type="button" class="primary subtle">คัดลอก Row 3</button>
-          <button id="csv-btn" type="button" class="secondary">ส่งออก CSV เฉพาะ Row 3</button>
+          <button id="copy-btn" type="button" class="primary subtle">คัดลอกไปวางที่ A3</button>
+          <button id="csv-btn" type="button" class="secondary">ดาวน์โหลด CSV</button>
           <button id="reset-btn" type="button" class="quiet">เริ่มไฟล์ใหม่</button>
         </div>
         <div id="warnings" class="warnings"></div>
       </div>
     </section>
-
-    <footer><div>Practika Engineering · CAD Row3 Pilot v0.1</div><div>Read-only · Local MCP · ไม่ใช่ใบอนุมัติผลิต</div></footer>
+    <footer><div>Practika Engineering · DWG Row 3</div><div>CAD MCP · Local AI</div></footer>
   </main>
 </body>
 </html>
