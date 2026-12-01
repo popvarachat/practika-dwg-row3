@@ -98,3 +98,11 @@ button.quiet:hover{background:#f3f7f9}
 footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#70889a;font-size:12px;padding:23px 3px 10px}
 @media(max-width:870px){.layout{grid-template-columns:1fr}.shell{padding-top:26px}.hero h1{font-size:34px}.panel{padding:20px}.local-note{margin-top:18px}.helper{min-height:0}}
 @media(max-width:480px){.topbar{padding:12px 15px}.brand strong{font-size:16px}.brand small{font-size:9px}.tag{font-size:10px}.shell{padding:22px 13px}.hero h1{font-size:29px}.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.options summary span{display:block;margin:2px 0 0 18px}.result-actions button{flex:1}.result-top{align-items:flex-start}.result-state{padding:6px 9px;font-size:12px}}
+
+.pdf-open{display:inline-block;margin-top:12px;font-size:14px;color:#1d6a8d;text-underline-offset:3px;line-height:1.7}
+.field-note{display:block;font-size:13px;color:var(--muted);font-weight:400;line-height:1.6;margin-top:7px}
+.source-note{margin:13px 0 0;color:#41637d;font-size:14px;line-height:1.7}
+.ocr-review{display:flex;gap:12px;align-items:flex-start;background:#fff8eb;border:1px solid #e6c98f;border-radius:9px;padding:14px;margin-bottom:14px;cursor:pointer;line-height:1.6}
+.ocr-review input{width:19px;height:19px;accent-color:#1a6782;flex:none;margin:2px 0 0}
+.ocr-review strong{display:block;color:#76521d;font-size:15px}
+.ocr-review small{display:block;font-size:14px;font-weight:400;color:#826b45;margin-top:3px}

@@ -1,6 +1,6 @@
 "use strict";
 
-// DWG bytes go only to the loopback bridge. The session is acquired automatically
+// Drawing bytes go only to the loopback bridge. The session is acquired automatically
 // and kept in memory, with no credentials stored in the page or browser storage.
 const LOCAL_ORIGIN = ["127.0.0.1", "localhost"].includes(location.hostname);
 const API = LOCAL_ORIGIN ? "" : "http://127.0.0.1:8770";
@@ -9,11 +9,13 @@ const NAMES = {
   A3: "จำนวนห้อง", B3: "ห้องหลบบาร์", C3: "สูงรวม", D3: "ลึกรวม",
   F3: "สูงขา", H3: "บ่าหลบแนวนอน", I3: "บ่าหลบแนวตั้ง", M3: "แผ่นหน้า"
 };
-const SUPPORTED = new Set(["CAD_DIMENSION_MATCH", "ENGINEERING_RULE", "EXPLICIT_TEXT"]);
+const SUPPORTED = new Set(["CAD_DIMENSION_MATCH", "ENGINEERING_RULE", "EXPLICIT_TEXT", "PDF_TEXT_MATCH"]);
 const $ = selector => document.querySelector(selector);
 let selectedFile = null, lastResult = null, connected = false;
 let activeJob = null, revision = 0, healthRevision = 0;
 let sessionToken = "", sessionExpiresAt = 0;
+let pdfBlobUrl = "", cadAIMessage = "";
+const PDF_HELP = "อ่านข้อความจาก PDF โดยตรง หรือใช้ OCR ในเครื่องสำหรับไฟล์สแกน";
 
 function message(text, type = "") {
   const element = $("#request-note");
@@ -22,7 +24,7 @@ function message(text, type = "") {
 }
 function refreshAnalyze() {
   $("#analyze-btn").disabled = !selectedFile || Boolean(activeJob);
-  $("#analyze-text").textContent = activeJob ? "กำลังอ่าน DWG และประมวลผลในเครื่อง…" : "วิเคราะห์และสร้าง Row 3";
+  $("#analyze-text").textContent = activeJob ? "กำลังอ่านแบบและประมวลผลในเครื่อง…" : "วิเคราะห์และสร้าง Row 3";
   $("#cancel-btn").hidden = !activeJob;
   $("#analyze-btn").setAttribute("aria-busy", String(Boolean(activeJob)));
 }
@@ -33,8 +35,15 @@ function setConnected(value, label) {
   $("#connect-btn").hidden = value;
   if (!value) { sessionToken = ""; sessionExpiresAt = 0; }
 }
+function refreshAIStatus() {
+  const pdf = selectedFile && selectedFile.name.toLowerCase().endsWith(".pdf");
+  $("#ai-status").textContent = connected ? (pdf ? PDF_HELP : cadAIMessage) : "";
+}
 function clearResult() {
   lastResult = null;
+  $("#pdf-reviewed").checked = false;
+  $("#pdf-review-panel").hidden = true;
+  $("#source-note").hidden = true;
   $("#result-body").hidden = true;
   $("#empty-state").hidden = false;
   $("#result-state").textContent = "ยังไม่มีผล";
@@ -50,16 +59,57 @@ function invalidate() {
   refreshAnalyze();
 }
 function resetFileLabel() {
-  $("#file-label").textContent = "คลิกเลือก หรือวางไฟล์ .dwg ที่นี่";
-  $("#file-hint").textContent = "รองรับ AutoCAD DWG ขนาดไม่เกิน 25 MB";
+  $("#file-label").textContent = "คลิกเลือก หรือวางไฟล์ DWG / PDF ที่นี่";
+  $("#file-hint").textContent = "รองรับ DWG และ PDF ขนาดไม่เกิน 25 MB";
+  $("#file-type-art").textContent = "DWG / PDF";
+}
+function resetPDFFile() {
+  if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl);
+  pdfBlobUrl = "";
+  $("#pdf-open").hidden = true;
+  $("#pdf-open").removeAttribute("href");
+  $("#pdf-page-field").hidden = true;
+  $("#pdf-page").replaceChildren(new Option("ตรวจให้อัตโนมัติ", "0"));
+}
+function isBlocked(result) {
+  return ["BLOCKED", "PAGE_SELECTION_REQUIRED", "ERROR", "PASSWORD_REQUIRED"].includes(result && result.status);
+}
+function acceptedCell(cell) {
+  if (!cell || numericValue(cell) === null) return false;
+  return SUPPORTED.has(cell.status) ||
+    (cell.status === "PDF_OCR_REVIEW" && lastResult && lastResult.input_type === "pdf" &&
+     !isBlocked(lastResult) && $("#pdf-reviewed").checked);
+}
+function applyPDFPages(result) {
+  if (!selectedFile || !selectedFile.name.toLowerCase().endsWith(".pdf")) return;
+  const selector = $("#pdf-page"), previous = selector.value;
+  const options = Array.isArray(result.page_options) ? result.page_options : [];
+  const pageNumbers = new Set();
+  const choices = [new Option("ตรวจให้อัตโนมัติ", "0")];
+  for (const item of options) {
+    const number = Number(item && item.page);
+    if (!Number.isInteger(number) || number < 1 || number > 10000 || pageNumbers.has(number)) continue;
+    pageNumbers.add(number);
+    const label = typeof item.label === "string" ? " · " + item.label.slice(0, 100) : "";
+    choices.push(new Option("หน้า " + number + label, String(number)));
+  }
+  selector.replaceChildren(...choices);
+  selector.value = choices.some(option => option.value === previous) ? previous : "0";
+  $("#pdf-page-field").hidden = false;
+  if (result.status === "PAGE_SELECTION_REQUIRED") {
+    $("details.options").open = true;
+    selector.focus();
+  }
 }
 function selectFile(file) {
   invalidate();
   selectedFile = null;
   resetFileLabel();
+  resetPDFFile();
+  refreshAIStatus();
   if (!file) return refreshAnalyze();
-  if (!file.name.toLowerCase().endsWith(".dwg")) {
-    message("รองรับเฉพาะไฟล์นามสกุล .dwg", "error");
+  if (!/\.(dwg|pdf)$/i.test(file.name)) {
+    message("รองรับไฟล์นามสกุล .dwg และ .pdf", "error");
     return refreshAnalyze();
   }
   if (file.size > MAX_BYTES || file.size < 100) {
@@ -67,6 +117,15 @@ function selectFile(file) {
     return refreshAnalyze();
   }
   selectedFile = file;
+  refreshAIStatus();
+  const pdf = file.name.toLowerCase().endsWith(".pdf");
+  $("#file-type-art").textContent = pdf ? "PDF" : "DWG";
+  $("#pdf-page-field").hidden = !pdf;
+  if (pdf) {
+    pdfBlobUrl = URL.createObjectURL(new Blob([file], { type: "application/pdf" }));
+    $("#pdf-open").href = pdfBlobUrl;
+    $("#pdf-open").hidden = false;
+  }
   $("#file-label").textContent = file.name;
   $("#file-hint").textContent = (file.size / 1048576).toFixed(2) + " MB · อ่านไฟล์บนเครื่องนี้";
   message("เลือกไฟล์แล้ว กดวิเคราะห์และสร้าง Row 3 ได้เลย");
@@ -84,9 +143,12 @@ function numericValue(cell) {
 function displayCell(cell) {
   const value = numericValue(cell);
   if (value === null) return { value: "—", status: "missing", hint: "ไม่มีข้อมูล" };
-  const supported = SUPPORTED.has(cell.status);
+  const supported = acceptedCell(cell);
+  let hint = supported ? "มีหลักฐาน" : "ค่าเบื้องต้น";
+  if (cell.status === "PDF_TEXT_MATCH") hint = "ข้อความใน PDF";
+  if (cell.status === "PDF_OCR_REVIEW") hint = supported ? "ตรวจจาก PDF แล้ว" : "OCR · รอตรวจ";
   return { value: String(value) + (supported ? "" : "†"),
-    status: supported ? "confirmed" : "review", hint: supported ? "มีหลักฐาน" : "ค่าเบื้องต้น" };
+    status: supported ? "confirmed" : "review", hint };
 }
 function renderAI(ai, fieldNames = NAMES) {
   const element = $("#ai-result");
@@ -116,12 +178,15 @@ function renderAI(ai, fieldNames = NAMES) {
     element.appendChild(list);
   }
 }
-function render(result) {
+function render(result, keepReview = false) {
   lastResult = result;
+  if (!keepReview) $("#pdf-reviewed").checked = false;
+  applyPDFPages(result);
   $("#empty-state").hidden = true;
   $("#result-body").hidden = false;
-  const blocked = result.status === "BLOCKED";
-  $("#result-state").textContent = blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
+  const blocked = isBlocked(result);
+  $("#result-state").textContent = result.status === "PAGE_SELECTION_REQUIRED" ? "เลือกหน้า PDF" :
+    blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
   $("#result-state").className = "result-state " + (blocked ? "warning" : "success");
   const cells = result.cells || {};
   const fieldNames = result.field_names || NAMES;
@@ -140,7 +205,11 @@ function render(result) {
     td.appendChild(setElement("small", view.hint));
     const evidence = cell.evidence;
     const handle = evidence && typeof evidence === "object" && !Array.isArray(evidence) ? evidence.text_handle : "";
-    td.title = key + " · " + (handle ? "CAD Text Handle " + handle : cell.status || "UNKNOWN");
+    const evidenceItems = Array.isArray(evidence) ? evidence : [evidence];
+    const pages = [...new Set(evidenceItems.filter(Boolean).map(item =>
+      Number(item.page || item.page_number)).filter(page => Number.isInteger(page) && page > 0))];
+    td.title = key + " · " + (pages.length ? "PDF หน้า " + pages.join(", ") :
+      handle ? "CAD Text Handle " + handle : cell.status || "UNKNOWN");
     values.appendChild(td);
     if (view.status === "confirmed") supported += 1;
     else if (view.status === "review") candidates += 1;
@@ -155,13 +224,29 @@ function render(result) {
   for (const warning of Array.isArray(result.warnings) ? result.warnings : []) {
     warnings.appendChild(setElement("div", String(warning), blocked ? "blocked" : ""));
   }
-  renderAI(result.local_ai, fieldNames);
+  const pdf = result.input_type === "pdf";
+  renderAI(pdf ? null : result.local_ai, fieldNames);
+  if (pdf) {
+    $("#ai-result").hidden = false;
+    $("#ai-result").replaceChildren(setElement("strong", "การอ่าน PDF"), setElement("p", PDF_HELP));
+  }
+  $("#pdf-review-panel").hidden = !pdf || blocked ||
+    !Object.values(cells).some(cell => cell.status === "PDF_OCR_REVIEW" && numericValue(cell) !== null);
+  const pageNumber = Number(result.selected_page || result.page_selected);
+  const pageCount = Number(result.page_count || result.pages);
+  $("#source-note").hidden = !pdf;
+  $("#source-note").textContent = pdf ? "แหล่งข้อมูล PDF" +
+    (Number.isInteger(pageNumber) && pageNumber > 0 ? " · หน้า " + pageNumber : "") +
+    (Number.isInteger(pageCount) && pageCount > 0 ? " · ทั้งหมด " + pageCount + " หน้า" : "") +
+    " · ขนาดอ้างอิงจากตัวเลขที่พิมพ์ในแบบ" : "";
   $("#copy-btn").disabled = blocked || !supported;
   $("#csv-btn").disabled = blocked || !supported;
-  $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!keepReview && result.status !== "PAGE_SELECTION_REQUIRED") {
+    $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 function acceptedColumns() {
-  if (!lastResult || lastResult.status === "BLOCKED") return null;
+  if (!lastResult || isBlocked(lastResult)) return null;
   const cells = lastResult.cells || {};
   const keys = Object.keys(cells).filter(key => /^[A-M]3$/.test(key));
   if (!keys.length) return null;
@@ -169,7 +254,7 @@ function acceptedColumns() {
   const columns = Array.from({ length: highest + 1 }, (_, index) => String.fromCharCode(65 + index) + "3");
   const accepted = columns.map(key => {
     const cell = cells[key], value = numericValue(cell);
-    return cell && SUPPORTED.has(cell.status) && value !== null ? String(value) : "";
+    return acceptedCell(cell) && value !== null ? String(value) : "";
   });
   return { columns, accepted };
 }
@@ -220,18 +305,19 @@ async function connect(silent = true, signal) {
   $("#connect-btn").disabled = true;
   try {
     const { response, data } = await requestJSON("/api/health", { method: "GET" }, 10000, signal);
-    if (!response.ok || data.online !== true) throw new Error("ตัวอ่าน CAD ยังไม่พร้อม");
+    if (!response.ok || data.online !== true) throw new Error("ตัวอ่านแบบ ยังไม่พร้อม");
     if (check === healthRevision) {
-      setConnected(true, "ตัวอ่าน CAD พร้อมใช้งาน");
+      setConnected(true, "ตัวอ่านแบบ พร้อมใช้งาน");
       const ai = data.local_ai;
-      $("#ai-status").textContent = ai && typeof ai.message === "string" ? ai.message : "";
-      if (!silent && !activeJob) message("เชื่อมต่อแล้ว เลือก DWG และกดวิเคราะห์ได้เลย", "success");
+      cadAIMessage = ai && typeof ai.message === "string" ? ai.message : "";
+      refreshAIStatus();
+      if (!silent && !activeJob) message("เชื่อมต่อแล้ว เลือก DWG หรือ PDF และกดวิเคราะห์ได้เลย", "success");
     }
     return true;
   } catch (error) {
     if (signal && signal.aborted) throw error;
     if (check === healthRevision) {
-      setConnected(false, "ยังเชื่อมตัวอ่าน CAD บนเครื่องไม่ได้");
+      setConnected(false, "ยังเชื่อมตัวอ่านแบบ บนเครื่องไม่ได้");
       $("#ai-status").textContent = "";
       if (!silent && !activeJob) message("เปิด Practika DWG Row3 บนเครื่อง แล้วกดลองเชื่อมต่ออีกครั้ง หากเบราว์เซอร์ถามให้อนุญาตเครือข่ายภายใน", "error");
     }
@@ -260,12 +346,15 @@ async function analyze() {
   const current = () => activeJob === job && revision === job.revision;
   const file = selectedFile;
   const form = new FormData();
-  form.set("dwg", file, file.name);
+  form.set("drawing", file, file.name);
+  form.set("page", file.name.toLowerCase().endsWith(".pdf") ? $("#pdf-page").value : "0");
   form.set("standard", $("#standard").value);
   form.set("fg", $("#fg").value);
   form.set("so", $("#so").value.trim());
   refreshAnalyze();
-  message("กำลังอ่าน DWG และตรวจข้อมูล Row 3 การใช้ AI ในเครื่องอาจใช้เวลาสักครู่");
+  message(file.name.toLowerCase().endsWith(".pdf") ?
+    "กำลังอ่าน PDF และตรวจข้อมูล Row 3 แบบสแกนอาจใช้เวลาสำหรับ OCR ในเครื่อง" :
+    "กำลังอ่าน DWG และตรวจข้อมูล Row 3 การใช้ AI ในเครื่องอาจใช้เวลาสักครู่");
   try {
     if (!await connect(true, job.controller.signal)) {
       throw new Error("เปิด Practika DWG Row3 บนเครื่องก่อน แล้วกดวิเคราะห์อีกครั้ง");
@@ -283,8 +372,10 @@ async function analyze() {
     if (!output.response.ok) throw new Error(output.data.error || "ประมวลผลไม่สำเร็จ");
     if (!output.data.cells || typeof output.data.cells !== "object") throw new Error("ผลลัพธ์ไม่มีข้อมูล Row 3");
     render(output.data);
-    message(output.data.status === "BLOCKED" ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ โปรดดูรายละเอียดด้านล่าง" :
-      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel", output.data.status === "BLOCKED" ? "error" : "success");
+    message(output.data.status === "PAGE_SELECTION_REQUIRED" ?
+      "PDF มีหลายหน้าที่ต้องแยกข้อมูล เลือกหน้าที่ต้องการแล้วกดวิเคราะห์อีกครั้ง" :
+      isBlocked(output.data) ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ โปรดดูรายละเอียดด้านล่าง" :
+      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel", isBlocked(output.data) ? "error" : "success");
   } catch (error) {
     if (current() && !job.controller.signal.aborted) {
       message(error instanceof TypeError ? "การเชื่อมต่อขัดข้อง โปรดตรวจว่าโปรแกรมบนเครื่องยังเปิดอยู่ และเบราว์เซอร์อนุญาตเครือข่ายภายใน" :
@@ -299,7 +390,9 @@ function reset() {
   selectedFile = null;
   $("#dwg-file").value = "";
   resetFileLabel();
-  message("เลือก DWG ใหม่เพื่อวิเคราะห์");
+  resetPDFFile();
+  message("เลือก DWG หรือ PDF ใหม่เพื่อวิเคราะห์");
+  refreshAIStatus();
   refreshAnalyze();
 }
 $("#dwg-file").addEventListener("change", event => selectFile(event.target.files[0]));
@@ -312,12 +405,21 @@ drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
 drop.addEventListener("drop", event => {
   event.preventDefault(); drop.classList.remove("dragging"); selectFile(event.dataTransfer.files[0]);
 });
-for (const selector of ["#standard", "#fg", "#so"]) {
+for (const selector of ["#standard", "#fg", "#so", "#pdf-page"]) {
   $(selector).addEventListener(selector === "#so" ? "input" : "change", () => {
     invalidate();
-    message(selectedFile ? "รายละเอียดแบบเปลี่ยนแล้ว กดวิเคราะห์เพื่อรับผลใหม่" : "เลือก DWG เพื่อเริ่มวิเคราะห์");
+    message(selectedFile ? "รายละเอียดแบบเปลี่ยนแล้ว กดวิเคราะห์เพื่อรับผลใหม่" : "เลือก DWG หรือ PDF เพื่อเริ่มวิเคราะห์");
   });
 }
+$("#pdf-reviewed").addEventListener("change", () => {
+  if (!lastResult || isBlocked(lastResult) || lastResult.input_type !== "pdf") {
+    $("#pdf-reviewed").checked = false;
+    return;
+  }
+  render(lastResult, true);
+  message($("#pdf-reviewed").checked ? "รวมค่าที่ตรวจจาก PDF แล้วในการคัดลอกและ CSV" :
+    "ค่าจาก OCR จะยังไม่รวมในการส่งออก");
+});
 $("#connect-btn").addEventListener("click", () => connect(false));
 $("#analyze-btn").addEventListener("click", analyze);
 $("#cancel-btn").addEventListener("click", () => {
