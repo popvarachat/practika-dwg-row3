@@ -14,6 +14,8 @@ The local application is also available at http://127.0.0.1:8770/ while its serv
 
 ## PDF support
 
+PDF extraction currently maps explicitly labelled dimensions to Row3. Reading text or OCR successfully does not mean that dimensions beside drawing lines have been associated with PLAN, ELEVATION or SECTION views. That spatial mapping is not implemented yet. Selecting a page or FG does not fill this gap, and ERP integration alone cannot supply it. Unsupported drawing layouts return a clear reason and no guessed values.
+
 - PDF with native text is read directly and keeps page/bounding-box evidence.
 - Scanned PDF uses local Thai/English OCR. Check the values against the original PDF before including OCR values in CSV/copy.
 - Multi-page drawings request a page selection when more than one page is relevant. Values from separate pages are not mixed.

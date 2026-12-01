@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#133452">
   <title>Practika Engineering · DWG / PDF to Row 3</title>
   <meta name="description" content="แนบ Drawing DWG หรือ PDF แล้วอ่านข้อมูลเฉพาะ Excel Row 3 ผ่าน CAD MCP และ AI ในเครื่อง">
-  <link rel="stylesheet" href="./style.css?v=20261201-pdf">
-  <script src="./app.js?v=20261201-pdf" defer></script>
+  <link rel="stylesheet" href="./style.css?v=20261201-pdf-pages">
+  <script src="./app.js?v=20261201-pdf-pages" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -69,6 +69,13 @@
       <div class="result-top"><div class="panel-head"><div><h2 id="results-heading">ผลลัพธ์เฉพาะ Row 3</h2><p>ค่าของแต่ละช่อง พร้อมสถานะหลักฐาน</p></div></div><span id="result-state" class="result-state">ยังไม่มีผล</span></div>
       <div class="empty" id="empty-state"><div class="empty-icon">A3</div><strong>ผล Row 3 จะแสดงที่นี่</strong><p>ช่องที่หลักฐานยังไม่ครบจะแสดงเป็นค่าว่าง</p></div>
       <div id="result-body" hidden>
+        <section id="page-selection" class="page-selection" aria-labelledby="page-selection-title" hidden>
+          <h3 id="page-selection-title">เลือกหน้า PDF เพื่อเริ่มอ่านแบบ</h3>
+          <p>ยังไม่ได้วิเคราะห์หน้าใด เลือกหน้าที่ต้องการ แล้วระบบจะวิเคราะห์หน้านั้นให้อัตโนมัติ</p>
+          <label for="page-selection-page">เลือกหน้าแบบเพื่อวิเคราะห์</label>
+          <select id="page-selection-page"><option value="0">เลือกหน้า PDF</option></select>
+        </section>
+        <div id="row3-content">
         <div class="row3-scroller"><table class="row3-table" id="row3-table"><thead><tr id="column-heads"></tr></thead><tbody><tr id="column-values"></tr></tbody></table></div>
         <p id="source-note" class="source-note" hidden></p>
         <p class="caption">เครื่องหมาย † แสดงค่าเบื้องต้นที่ยังไม่รวมในการส่งออก</p>
@@ -84,6 +91,7 @@
           <button id="reset-btn" type="button" class="quiet">เริ่มไฟล์ใหม่</button>
         </div>
         <div id="warnings" class="warnings"></div>
+        </div>
       </div>
     </section>
     <footer><div>Practika Engineering · Drawing to Row 3</div><div>DWG / PDF · Local AI</div></footer>

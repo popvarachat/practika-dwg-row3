@@ -106,3 +106,9 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;fl
 .ocr-review input{width:19px;height:19px;accent-color:#1a6782;flex:none;margin:2px 0 0}
 .ocr-review strong{display:block;color:#76521d;font-size:15px}
 .ocr-review small{display:block;font-size:14px;font-weight:400;color:#826b45;margin-top:3px}
+
+.page-selection{border:1px solid #92c4d4;border-left:5px solid #197187;background:#f0f9fc;border-radius:10px;padding:22px 24px;max-width:850px;margin:4px auto 10px}
+.page-selection h3{font-size:21px;line-height:1.5;margin:0 0 8px;color:#134b65}
+.page-selection p{font-size:16px;line-height:1.8;color:#365f74;margin:0 0 18px}
+.page-selection label{display:block;color:#1c5270;font-size:15px}
+.page-selection select{max-width:660px;border-color:#74adbf;font-size:16px;min-height:52px}

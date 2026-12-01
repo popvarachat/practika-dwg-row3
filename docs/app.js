@@ -24,7 +24,8 @@ function message(text, type = "") {
 }
 function refreshAnalyze() {
   $("#analyze-btn").disabled = !selectedFile || Boolean(activeJob);
-  $("#analyze-text").textContent = activeJob ? "กำลังอ่านแบบและประมวลผลในเครื่อง…" : "วิเคราะห์และสร้าง Row 3";
+  $("#analyze-text").textContent = activeJob ? "กำลังอ่านแบบและประมวลผลในเครื่อง…" :
+    lastResult && lastResult.status === "PAGE_SELECTION_REQUIRED" ? "เลือกหน้า PDF เพื่อวิเคราะห์" : "วิเคราะห์และสร้าง Row 3";
   $("#cancel-btn").hidden = !activeJob;
   $("#analyze-btn").setAttribute("aria-busy", String(Boolean(activeJob)));
 }
@@ -45,6 +46,7 @@ function clearResult() {
   $("#pdf-review-panel").hidden = true;
   $("#source-note").hidden = true;
   $("#result-body").hidden = true;
+  $("#page-selection").hidden = true;
   $("#empty-state").hidden = false;
   $("#result-state").textContent = "ยังไม่มีผล";
   $("#result-state").className = "result-state";
@@ -98,8 +100,19 @@ function applyPDFPages(result) {
   $("#pdf-page-field").hidden = false;
   if (result.status === "PAGE_SELECTION_REQUIRED") {
     $("details.options").open = true;
-    selector.focus();
   }
+}
+function focusPageSelection() {
+  $("#page-selection").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("#page-selection-page").focus({ preventScroll: true });
+}
+function changePDFPage(value) {
+  const autoAnalyze = lastResult && lastResult.status === "PAGE_SELECTION_REQUIRED" &&
+    selectedFile && selectedFile.name.toLowerCase().endsWith(".pdf") && Number(value) > 0;
+  $("#pdf-page").value = value;
+  invalidate();
+  if (autoAnalyze) { analyze(); return; }
+  message(selectedFile ? "หน้า PDF เปลี่ยนแล้ว กดวิเคราะห์เพื่อรับผลใหม่" : "เลือก DWG หรือ PDF เพื่อเริ่มวิเคราะห์");
 }
 function selectFile(file) {
   invalidate();
@@ -185,9 +198,27 @@ function render(result, keepReview = false) {
   $("#empty-state").hidden = true;
   $("#result-body").hidden = false;
   const blocked = isBlocked(result);
-  $("#result-state").textContent = result.status === "PAGE_SELECTION_REQUIRED" ? "เลือกหน้า PDF" :
+  const needsPage = result.status === "PAGE_SELECTION_REQUIRED";
+  $("#result-state").textContent = needsPage ? "รอเลือกหน้า PDF" :
     blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
   $("#result-state").className = "result-state " + (blocked ? "warning" : "success");
+  $("#page-selection").hidden = !needsPage;
+  $("#row3-content").hidden = needsPage;
+  if (needsPage) {
+    const count = Number(result.page_count || result.pages);
+    $("#page-selection-title").textContent = Number.isInteger(count) && count > 0 ?
+      "PDF นี้มี " + count + " หน้า · เลือกหน้าที่ต้องการอ่าน" : "เลือกหน้า PDF ที่ต้องการอ่าน";
+    const choices = [...$("#pdf-page").options].filter(option => Number(option.value) > 0);
+    const first = choices[0], last = choices[choices.length - 1];
+    const prompt = new Option(first && last ? "เลือกหน้า " + first.value + "–" + last.value + " เพื่อวิเคราะห์" : "เลือกหน้า PDF", "0");
+    prompt.disabled = true;
+    prompt.selected = true;
+    $("#page-selection-page").replaceChildren(prompt, ...choices.map(option => option.cloneNode(true)));
+    $("#copy-btn").disabled = true;
+    $("#csv-btn").disabled = true;
+    focusPageSelection();
+    return;
+  }
   const cells = result.cells || {};
   const fieldNames = result.field_names || NAMES;
   const columns = Object.keys(cells).filter(key => /^[A-M]3$/.test(key)).sort();
@@ -373,9 +404,10 @@ async function analyze() {
     if (!output.data.cells || typeof output.data.cells !== "object") throw new Error("ผลลัพธ์ไม่มีข้อมูล Row 3");
     render(output.data);
     message(output.data.status === "PAGE_SELECTION_REQUIRED" ?
-      "PDF มีหลายหน้าที่ต้องแยกข้อมูล เลือกหน้าที่ต้องการแล้วกดวิเคราะห์อีกครั้ง" :
+      "ยังไม่ได้วิเคราะห์หน้าแบบ เลือกหน้า PDF ในกล่องด้านล่างเพื่อเริ่มอ่านหน้านั้นอัตโนมัติ" :
       isBlocked(output.data) ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ โปรดดูรายละเอียดด้านล่าง" :
-      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel", isBlocked(output.data) ? "error" : "success");
+      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel",
+      output.data.status === "PAGE_SELECTION_REQUIRED" ? "" : isBlocked(output.data) ? "error" : "success");
   } catch (error) {
     if (current() && !job.controller.signal.aborted) {
       message(error instanceof TypeError ? "การเชื่อมต่อขัดข้อง โปรดตรวจว่าโปรแกรมบนเครื่องยังเปิดอยู่ และเบราว์เซอร์อนุญาตเครือข่ายภายใน" :
@@ -405,12 +437,14 @@ drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
 drop.addEventListener("drop", event => {
   event.preventDefault(); drop.classList.remove("dragging"); selectFile(event.dataTransfer.files[0]);
 });
-for (const selector of ["#standard", "#fg", "#so", "#pdf-page"]) {
+for (const selector of ["#standard", "#fg", "#so"]) {
   $(selector).addEventListener(selector === "#so" ? "input" : "change", () => {
     invalidate();
     message(selectedFile ? "รายละเอียดแบบเปลี่ยนแล้ว กดวิเคราะห์เพื่อรับผลใหม่" : "เลือก DWG หรือ PDF เพื่อเริ่มวิเคราะห์");
   });
 }
+$("#pdf-page").addEventListener("change", event => changePDFPage(event.target.value));
+$("#page-selection-page").addEventListener("change", event => changePDFPage(event.target.value));
 $("#pdf-reviewed").addEventListener("change", () => {
   if (!lastResult || isBlocked(lastResult) || lastResult.input_type !== "pdf") {
     $("#pdf-reviewed").checked = false;
@@ -421,7 +455,10 @@ $("#pdf-reviewed").addEventListener("change", () => {
     "ค่าจาก OCR จะยังไม่รวมในการส่งออก");
 });
 $("#connect-btn").addEventListener("click", () => connect(false));
-$("#analyze-btn").addEventListener("click", analyze);
+$("#analyze-btn").addEventListener("click", () => {
+  if (lastResult && lastResult.status === "PAGE_SELECTION_REQUIRED") { focusPageSelection(); return; }
+  analyze();
+});
 $("#cancel-btn").addEventListener("click", () => {
   invalidate();
   message("หยุดรอผลบนหน้านี้แล้ว งานที่ส่งไปอาจยังประมวลผลอยู่ในเครื่อง");
