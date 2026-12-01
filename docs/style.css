@@ -112,3 +112,5 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;fl
 .page-selection p{font-size:16px;line-height:1.8;color:#365f74;margin:0 0 18px}
 .page-selection label{display:block;color:#1c5270;font-size:15px}
 .page-selection select{max-width:660px;border-color:#74adbf;font-size:16px;min-height:52px}
+
+.evidence.mapping-required{border-left:4px solid #bc8b34;background:#fff8eb;color:#73521f;font-size:16px;font-weight:650;padding:16px 18px;line-height:1.8}

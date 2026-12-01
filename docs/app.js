@@ -92,8 +92,11 @@ function applyPDFPages(result) {
     const number = Number(item && item.page);
     if (!Number.isInteger(number) || number < 1 || number > 10000 || pageNumbers.has(number)) continue;
     pageNumbers.add(number);
-    const label = typeof item.label === "string" ? " · " + item.label.slice(0, 100) : "";
-    choices.push(new Option("หน้า " + number + label, String(number)));
+    const label = typeof item.label === "string" ? item.label.trim().slice(0, 100) : "";
+    const labelledPage = /^หน้า\s*(\d+)(?:\s|[·:–-]|$)/.exec(label);
+    const title = labelledPage && Number(labelledPage[1]) === number ? label :
+      "หน้า " + number + (label ? " · " + label : "");
+    choices.push(new Option(title, String(number)));
   }
   selector.replaceChildren(...choices);
   selector.value = choices.some(option => option.value === previous) ? previous : "0";
@@ -199,6 +202,11 @@ function render(result, keepReview = false) {
   $("#result-body").hidden = false;
   const blocked = isBlocked(result);
   const needsPage = result.status === "PAGE_SELECTION_REQUIRED";
+  const needsMapping = result.status === "BLOCKED" && result.pdf_diagnostics &&
+    result.pdf_diagnostics.mapping_status === "VIEW_DIMENSION_ASSOCIATION_REQUIRED";
+  $(".row3-scroller").hidden = Boolean(needsMapping);
+  $(".caption").hidden = Boolean(needsMapping);
+  $("#evidence").classList.toggle("mapping-required", Boolean(needsMapping));
   $("#result-state").textContent = needsPage ? "รอเลือกหน้า PDF" :
     blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
   $("#result-state").className = "result-state " + (blocked ? "warning" : "success");
@@ -246,8 +254,9 @@ function render(result, keepReview = false) {
     else if (view.status === "review") candidates += 1;
     else missing += 1;
   }
-  $("#evidence").textContent = blocked
-    ? "โปรดดูเหตุผลจากแบบและข้อสังเกตด้านล่าง"
+  $("#evidence").textContent = needsMapping
+    ? "อ่าน PDF ได้แล้ว แต่ยังจับคู่เส้นมิติในแบบนี้เข้าช่อง Row 3 ไม่ได้ จึงยังไม่มีค่าที่พร้อมคัดลอก โปรดดูรายละเอียดด้านล่าง"
+    : blocked ? "โปรดดูเหตุผลจากแบบและข้อสังเกตด้านล่าง"
     : "มีหลักฐาน " + supported + " ช่อง · ค่าเบื้องต้น " + candidates + " ช่อง · ยังไม่มีข้อมูล " + missing +
       " ช่อง · คัดลอกเฉพาะค่าที่มีหลักฐาน โดยคงตำแหน่งคอลัมน์ Excel";
   const warnings = $("#warnings");
