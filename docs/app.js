@@ -78,11 +78,17 @@ function resetPDFFile() {
 function isBlocked(result) {
   return ["BLOCKED", "PAGE_SELECTION_REQUIRED", "PDF_DRAWING_REVIEW", "ERROR", "PASSWORD_REQUIRED"].includes(result && result.status);
 }
+function reviewGate(result) {
+  return result && result.input_type === "pdf" &&
+    result.status === "PDF_DRAWING_REVIEW" && $("#pdf-reviewed").checked;
+}
 function acceptedCell(cell) {
   if (!cell || numericValue(cell) === null) return false;
-  return SUPPORTED.has(cell.status) ||
-    (cell.status === "PDF_OCR_REVIEW" && lastResult && lastResult.input_type === "pdf" &&
-     !isBlocked(lastResult) && $("#pdf-reviewed").checked);
+  if (SUPPORTED.has(cell.status)) return true;
+  if (cell.status === "PDF_OCR_REVIEW" && lastResult && lastResult.input_type === "pdf" &&
+      !isBlocked(lastResult) && $("#pdf-reviewed").checked) return true;
+  return reviewGate(lastResult) &&
+    ["PDF_SPATIAL_REVIEW","PDF_RASTER_SPATIAL_REVIEW","ERP_PDF_CROSSCHECK_REVIEW"].includes(cell.status);
 }
 function applyPDFPages(result) {
   if (!selectedFile || !selectedFile.name.toLowerCase().endsWith(".pdf")) return;
@@ -201,7 +207,10 @@ function displayCell(cell) {
   let hint = supported ? "มีหลักฐาน" : "ค่าเบื้องต้น";
   if (cell.status === "PDF_TEXT_MATCH") hint = "ข้อความใน PDF";
   if (cell.status === "PDF_OCR_REVIEW") hint = supported ? "ตรวจจาก PDF แล้ว" : "OCR · รอตรวจ";
-  if (cell.status === "PDF_SPATIAL_REVIEW") hint = "อ่าน PDF จริง · รอ ENG ตรวจ";
+  if (cell.status === "PDF_SPATIAL_REVIEW") hint = supported ?
+    "ENG ตรวจแล้ว · ยังไม่อนุมัติผลิต" : "อ่าน PDF จริง · รอ ENG";
+  if (cell.status === "PDF_RASTER_SPATIAL_REVIEW") hint = supported ?
+    "ENG ตรวจแล้ว · ยังไม่อนุมัติผลิต" : "OCR สแกน + สองรูป · รอ ENG";
   if (cell.status === "ERP_PDF_CROSSCHECK_REVIEW") hint = "JDE + PDF ตรงกัน · รอ ENG";
   return { value: String(value) + (supported ? "" : "†"),
     status: supported ? "confirmed" : "review", hint };
@@ -245,7 +254,7 @@ function renderDimensionReview(review, selectedPage) {
   panel.hidden = false;
   panel.appendChild(setElement("h3", "ตัวเลขที่พบใน Drawing · ยังไม่ใช่ค่า Row 3"));
   panel.appendChild(setElement("p",
-    "ระบบอ่านข้อความมิติได้จริง โดยบอกหน้าและชุดรูปที่พบ แต่ยังไม่ได้ยืนยันความหมายของเส้นมิติและสูตร Excel จึงไม่คัดลอกตัวเลขเหล่านี้ลง Row 3 อัตโนมัติ"));
+    "ระบบอ่านค่าที่พิมพ์ใน PDF และตำแหน่งของมิติได้ แต่ยังต้องให้ ENG ยืนยันว่าเส้นมิติใดใช้กับ FG/WO ไหนก่อนถือว่าเป็นค่าผลิตจริง"));
   const proposals = Array.isArray(review.proposals) ? review.proposals : [];
   if (proposals.length) {
     const section = setElement("div", null, "dimension-proposals");
@@ -257,6 +266,13 @@ function renderDimensionReview(review, selectedPage) {
         " ตำแหน่ง (PDF หน้า " + page + ") · ยังไม่ยืนยันหรือส่งออก"));
     }
     panel.appendChild(section);
+  }
+  const unassigned = Array.isArray(review.unassigned) ? review.unassigned : [];
+  if (unassigned.length) {
+    const examples = unassigned.filter(item => [350, 1400].includes(Number(item.value)));
+    if (examples.length) panel.appendChild(setElement("p",
+      "ค่าที่อ่านเพิ่มจากรูปตัด เช่น " + examples.map(item => item.value).join(" / ") +
+      " มม. ยังไม่กำหนดเป็น H3/I3 เพราะต้องตรวจว่าเป็นระยะหลบชนิดใด"));
   }
   for (const page of pages.filter(item => {
     const n = Number(item.page);
@@ -287,7 +303,8 @@ function render(result, keepReview = false) {
   $(".caption").hidden = Boolean(needsMapping);
   $("#evidence").classList.toggle("mapping-required", Boolean(needsMapping));
   $("#result-state").textContent = isDemoFile() && !blocked ? "DEMO · Row 3" :
-    result.status === "PDF_DRAWING_REVIEW" ? "อ่าน PDF จริงแล้ว · รอตรวจ" :
+    result.status === "PDF_DRAWING_REVIEW" ? (reviewGate(result) ?
+      "ENG ตรวจตัวเลขแล้ว · ยังไม่อนุมัติผลิต" : "อ่าน PDF จริงแล้ว · รอตรวจ") :
     needsPage ? "รอเลือกหน้า PDF" :
     blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
   $("#result-state").className = "result-state " + (blocked ? "warning" : "success");
@@ -336,7 +353,9 @@ function render(result, keepReview = false) {
     else missing += 1;
   }
   $("#evidence").textContent = result.status === "PDF_DRAWING_REVIEW"
-    ? "อ่าน PDF จริงและแสดงค่ามิติที่พบ " + candidates + " ช่องใน Row 3 · ยังไม่ยืนยันการจับคู่เส้นมิติ/FG/WO จึงไม่อนุญาตคัดลอกหรือส่งออก"
+    ? (reviewGate(result) ?
+      "ตัวเลข " + supported + " ช่องได้รับการยืนยันโดยผู้ตรวจแล้ว จึงส่งออกเป็นไฟล์ REVIEW ได้ แต่ FG/WO และการผลิตยังไม่ได้รับอนุมัติ" :
+      "อ่าน PDF จริงและแสดงมิติที่พบ " + candidates + " ช่องใน Row 3 · กรุณาให้ Engineer ตรวจและยืนยันก่อนคัดลอก")
     : needsMapping
     ? "อ่าน PDF ได้แล้ว แต่ยังจับคู่เส้นมิติในแบบนี้เข้าช่อง Row 3 ไม่ได้ จึงยังไม่มีค่าที่พร้อมคัดลอก โปรดดูรายละเอียดด้านล่าง"
     : blocked ? "โปรดดูเหตุผลจากแบบและข้อสังเกตด้านล่าง"
@@ -354,25 +373,37 @@ function render(result, keepReview = false) {
   renderAI(pdf ? null : result.local_ai, fieldNames);
   if (pdf) {
     $("#ai-result").hidden = false;
-    $("#ai-result").replaceChildren(setElement("strong", "การอ่าน PDF"), setElement("p", PDF_HELP));
+    $("#ai-result").replaceChildren(
+      setElement("strong", result.pdf_mode === "ocr" ?
+        "OpenThai OCR บน NB · อ่าน PDF ภาพสแกน" : "การอ่าน PDF"),
+      setElement("p", result.pdf_mode === "ocr" ?
+        "ตรวจตัวเลขและตำแหน่งจากภาพ PDF จริง ค่าในตารางที่มีเครื่องหมาย † ยังต้องให้ ENG ตรวจ"
+        : PDF_HELP));
   }
-  $("#pdf-review-panel").hidden = !pdf || blocked ||
-    !Object.values(cells).some(cell => cell.status === "PDF_OCR_REVIEW" && numericValue(cell) !== null);
+  $("#pdf-review-panel").hidden = !pdf ||
+    (blocked && result.status !== "PDF_DRAWING_REVIEW") ||
+    !Object.values(cells).some(cell =>
+      ["PDF_OCR_REVIEW","PDF_RASTER_SPATIAL_REVIEW","PDF_SPATIAL_REVIEW",
+       "ERP_PDF_CROSSCHECK_REVIEW"].includes(cell.status) && numericValue(cell) !== null);
   const pageNumber = Number(result.selected_page || result.page_selected);
   const pageCount = Number(result.page_count || result.pages);
   $("#source-note").hidden = !pdf;
+  const refs = result.document_refs || {};
   $("#source-note").textContent = pdf ? "แหล่งข้อมูล PDF" +
     (Number.isInteger(pageNumber) && pageNumber > 0 ? " · หน้า " + pageNumber : "") +
     (Number.isInteger(pageCount) && pageCount > 0 ? " · ทั้งหมด " + pageCount + " หน้า" : "") +
-    " · ขนาดอ้างอิงจากตัวเลขที่พิมพ์ในแบบ" : "";
-  $("#copy-btn").disabled = blocked || !supported;
-  $("#csv-btn").disabled = blocked || !supported;
+    (refs.project_ref ? " · โครงการ " + refs.project_ref : "") +
+    (refs.printed_sale_order ? " · Sale Order บนแบบ " + refs.printed_sale_order : "") +
+    (refs.printed_standard ? " · " + refs.printed_standard : "") +
+    " · ไม่ใช่ข้อมูลอนุมัติจาก ERP" : "";
+  $("#copy-btn").disabled = (blocked && !reviewGate(result)) || !supported;
+  $("#csv-btn").disabled = (blocked && !reviewGate(result)) || !supported;
   if (!keepReview && result.status !== "PAGE_SELECTION_REQUIRED") {
     $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 }
 function acceptedColumns() {
-  if (!lastResult || isBlocked(lastResult)) return null;
+  if (!lastResult || (isBlocked(lastResult) && !reviewGate(lastResult))) return null;
   const cells = lastResult.cells || {};
   const keys = Object.keys(cells).filter(key => /^[A-M]3$/.test(key));
   if (!keys.length) return null;
@@ -402,7 +433,9 @@ function exportCSV() {
   const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url; link.download = isDemoFile() ?
-    "ROW3_DEMO_NOT_FOR_PRODUCTION.csv" : "ROW3_Engineer_Review.csv"; link.click();
+    "ROW3_DEMO_NOT_FOR_PRODUCTION.csv" : reviewGate(lastResult) ?
+    "ROW3_ENG_REVIEW_NOT_APPROVED_FOR_PRODUCTION.csv" :
+    "ROW3_Engineer_Review.csv"; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1800);
   message("ดาวน์โหลด CSV แล้ว ค่าว่างและตำแหน่งคอลัมน์ถูกเก็บไว้ครบ", "success");
 }
@@ -722,13 +755,15 @@ for (const selector of ["#standard", "#fg", "#so"]) {
 $("#pdf-page").addEventListener("change", event => changePDFPage(event.target.value));
 $("#page-selection-page").addEventListener("change", event => changePDFPage(event.target.value));
 $("#pdf-reviewed").addEventListener("change", () => {
-  if (!lastResult || isBlocked(lastResult) || lastResult.input_type !== "pdf") {
+  if (!lastResult || lastResult.input_type !== "pdf" ||
+      (isBlocked(lastResult) && lastResult.status !== "PDF_DRAWING_REVIEW")) {
     $("#pdf-reviewed").checked = false;
     return;
   }
   render(lastResult, true);
-  message($("#pdf-reviewed").checked ? "รวมค่าที่ตรวจจาก PDF แล้วในการคัดลอกและ CSV" :
-    "ค่าจาก OCR จะยังไม่รวมในการส่งออก");
+  message($("#pdf-reviewed").checked ?
+    "คัดลอก/CSV ได้เฉพาะค่าที่ ENG ตรวจแล้ว โดยยังไม่ถือว่าอนุมัติผลิตหรือยืนยัน FG/WO" :
+    "รอ Engineer ตรวจตัวเลขและความหมายของเส้นมิติจาก PDF ก่อนส่งออก");
 });
 $("#connect-btn").addEventListener("click", () => connect(false));
 $("#erp-check").addEventListener("click", () => lookupERP());

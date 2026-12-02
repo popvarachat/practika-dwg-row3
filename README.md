@@ -95,3 +95,29 @@ parameter for reproducible demonstrations; real files NEVER use that data.
 Public GitHub pages contain UI source and the synthetic demo, never customer
 drawings, ERP records, model weights or credentials. Uploaded drawing bytes
 stay on the authorized local workstation.
+
+
+## Real scanned PDF extraction — 2 December 2026
+
+OpenThai OCR on the authorized notebook now reads image-only PDF engineering
+sheets and proposes Row3 values from repeated printed dimensions in
+PLAN, ELEVATION and SECTION. The scan must have an identifiable LFB
+product, STD4/STD5 type, WC plan and separate drawing view captions.
+An overall height and leg height are proposed only when matching dimensions
+appear in both elevation and section; depth must agree between plan and section.
+The parser does not measure drawing pixels or silently fill dimensions that
+cannot be unambiguously associated with worksheet fields.
+
+Source evidence, OCR confidence, PDF page and a review status are retained.
+No ERP identity is inferred from a sales drawing alone, and no scanned PDF
+is ever approved for manufacturing by the system. The source is not
+committed to either repository.
+
+The Engineer-reviewed checkbox permits partial Row3 export only after
+the operator explicitly checks the values against the drawing. This export
+is named ROW3_ENG_REVIEW_NOT_APPROVED_FOR_PRODUCTION.csv, not a production
+authorization. Unmatched columns remain blank, preserving Excel A3:M3.
+All other PDFs that lack the drawing fingerprint remain blocked safely.
+
+The keyless synthetic DWG demo remains available only if demo=1 is explicitly
+requested. Ordinary PDF upload is real OCR, never a synthetic substitute.
