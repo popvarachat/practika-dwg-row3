@@ -94,7 +94,11 @@ function selectFile(file) {
   selectedFile = file;
   $("#file-label").textContent = file.name;
   $("#file-hint").textContent = (file.size / 1048576).toFixed(2) + " MB · อ่านไฟล์บนเครื่องนี้";
-  message("เลือกไฟล์แล้ว กดวิเคราะห์และสร้าง Row 3 ได้เลย");
+  if (/FGCWCCF/i.test(file.name)) {
+    message("ไฟล์นี้เป็นแบบงานตู้ FGCWCCF ยังไม่มีแม่แบบ Row 3 ของตระกูลนี้ หาก Present ให้กดปุ่มทดลอง Demo", "error");
+  } else {
+    message("เลือกไฟล์แล้ว กดวิเคราะห์และสร้าง Row 3 ได้เลย");
+  }
   refreshAnalyze();
 }
 function setElement(tag, text, className) {
@@ -314,8 +318,12 @@ async function analyze() {
     if (!output.response.ok) throw new Error(output.data.error || "ประมวลผลไม่สำเร็จ");
     if (!output.data.cells || typeof output.data.cells !== "object") throw new Error("ผลลัพธ์ไม่มีข้อมูล Row 3");
     render(output.data);
-    message(output.data.status === "BLOCKED" ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ โปรดดูรายละเอียดด้านล่าง" :
-      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel", output.data.status === "BLOCKED" ? "error" : "success");
+    const blocked = output.data.status === "BLOCKED";
+    const reason = blocked && Array.isArray(output.data.warnings) ?
+      output.data.warnings.filter(item => typeof item === "string" && item.trim())[0] : "";
+    message(blocked ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ · " +
+      (reason || "ต้องตรวจแม่แบบที่รองรับ") :
+      "อ่าน Row 3 แล้ว ตรวจค่าจากแบบก่อนคัดลอกลง Excel", blocked ? "error" : "success");
   } catch (error) {
     if (current() && !job.controller.signal.aborted) {
       message(error instanceof TypeError ? "การเชื่อมต่อขัดข้อง โปรดตรวจว่าโปรแกรมบนเครื่องยังเปิดอยู่ และเบราว์เซอร์อนุญาตเครือข่ายภายใน" :
