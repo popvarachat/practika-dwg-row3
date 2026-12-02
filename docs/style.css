@@ -114,3 +114,13 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;fl
 .page-selection select{max-width:660px;border-color:#74adbf;font-size:16px;min-height:52px}
 
 .evidence.mapping-required{border-left:4px solid #bc8b34;background:#fff8eb;color:#73521f;font-size:16px;font-weight:650;padding:16px 18px;line-height:1.8}
+
+
+.dimension-review{margin:14px 0 16px;border:1px solid #dce5eb;border-radius:9px;padding:15px 17px;background:#fff}
+.dimension-review h3{margin:0 0 7px;font-size:17px;color:#194d65;line-height:1.5}
+.dimension-review p{font-size:13px;line-height:1.8;color:#506c80;margin:5px 0}
+.dimension-proposals{border-top:1px solid #e0e8ed;margin-top:12px;padding-top:11px}
+.dimension-proposals strong{font-size:14px;color:#2c6376}
+.dimension-page{border-top:1px solid #edf1f4;margin-top:12px;padding-top:11px}
+.dimension-page strong{font-size:13px;color:#3f6073;line-height:1.5}
+.dimension-page p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

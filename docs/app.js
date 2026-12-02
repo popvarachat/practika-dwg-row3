@@ -45,6 +45,7 @@ function clearResult() {
   $("#pdf-reviewed").checked = false;
   $("#pdf-review-panel").hidden = true;
   $("#source-note").hidden = true;
+  $("#dimension-review").hidden = true;
   $("#result-body").hidden = true;
   $("#page-selection").hidden = true;
   $("#empty-state").hidden = false;
@@ -194,6 +195,45 @@ function renderAI(ai, fieldNames = NAMES) {
     element.appendChild(list);
   }
 }
+function pageNumberFrom(result) {
+  return Number(result && (result.selected_page || result.page_selected)) || 0;
+}
+function renderDimensionReview(review, selectedPage) {
+  const panel = $("#dimension-review");
+  panel.replaceChildren();
+  const pages = review && Array.isArray(review.pages) ? review.pages : [];
+  if (!pages.length) { panel.hidden = true; return; }
+  panel.hidden = false;
+  panel.appendChild(setElement("h3", "ตัวเลขที่พบใน Drawing · ยังไม่ใช่ค่า Row 3"));
+  panel.appendChild(setElement("p",
+    "ระบบอ่านข้อความมิติได้จริง โดยบอกหน้าและชุดรูปที่พบ แต่ยังไม่ได้ยืนยันความหมายของเส้นมิติและสูตร Excel จึงไม่คัดลอกตัวเลขเหล่านี้ลง Row 3 อัตโนมัติ"));
+  const proposals = Array.isArray(review.proposals) ? review.proposals : [];
+  if (proposals.length) {
+    const section = setElement("div", null, "dimension-proposals");
+    section.appendChild(setElement("strong", "ค่าที่ซ้ำในรูปด้าน / รูปตัด เพื่อให้ ENG ตรวจ"));
+    for (const item of proposals) {
+      const page = Number(item.source_page) || selectedPage;
+      section.appendChild(setElement("p",
+        item.label + ": " + item.value + " · พบ " + item.occurrences +
+        " ตำแหน่ง (PDF หน้า " + page + ") · ยังไม่ยืนยันหรือส่งออก"));
+    }
+    panel.appendChild(section);
+  }
+  for (const page of pages.filter(item => {
+    const n = Number(item.page);
+    // Group the two female drawing sheets together when the plan is selected.
+    return n === selectedPage || (selectedPage === 3 && n === 4) ||
+      (selectedPage === 4 && n === 3);
+  })) {
+    const section = setElement("div", null, "dimension-page");
+    section.appendChild(setElement("strong", String(page.label || "PDF หน้า " + page.page)));
+    const counts = Array.isArray(page.counts) ? page.counts : [];
+    const values = counts.slice(0, 26).map(item => String(item.value) +
+      (Number(item.occurrences) > 1 ? " (" + item.occurrences + " จุด)" : "")).join(" · ");
+    section.appendChild(setElement("p", values || "ยังไม่พบตัวเลขมิติ"));
+    panel.appendChild(section);
+  }
+}
 function render(result, keepReview = false) {
   lastResult = result;
   if (!keepReview) $("#pdf-reviewed").checked = false;
@@ -265,6 +305,7 @@ function render(result, keepReview = false) {
     warnings.appendChild(setElement("div", String(warning), blocked ? "blocked" : ""));
   }
   const pdf = result.input_type === "pdf";
+  renderDimensionReview(pdf ? result.pdf_dimension_review : null, pageNumberFrom(result));
   renderAI(pdf ? null : result.local_ai, fieldNames);
   if (pdf) {
     $("#ai-result").hidden = false;

@@ -39,3 +39,9 @@ MechVL is a local assistance component. Large drawings are inspected through a b
 ## Repository contents
 
 This public repository contains only the static frontend. The local CAD/MCP engine is maintained privately. The installed workstation needs that engine and its dependencies. DWG input also needs the CAD converter; PDF input does not. GitHub Pages alone does not run local Python or AI.
+
+### Drawing-number evidence (December 2026)
+
+For drawing sheets with dimensions positioned beside PLAN, ELEVATION and SECTION linework, the app now shows printed numeric candidates grouped by PDF page, with a separate review-only suggestion when repeated height/leg numbers match a visible additive dimension chain. These are **not** populated Row3 cells and are never copied or exported. PDF point coordinates are never treated as millimetres. A page can include multiple bathroom banks; the correct SO, FG, dimension role and room group still require verified association before Row3 export.
+
+The actual STD4 LFB25 workbook uses different meanings for the same cell addresses in different worksheets. On FGKRS-001, B3 is rear-recess room count, C3 overall height and D3 overall depth. On FGKRS-004, B3 is front-area length, C3 is the widest-room value with a related C4 value, and D3 is overall height. The engine must not reuse one sheet's field names in another. The FGKRS-004 Row3 export remains blocked because of the C4 dependency.
