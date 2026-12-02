@@ -549,30 +549,52 @@ async function lookupERP(silent = false) {
       return;
     }
     erpRows = info.rows;
-    erpVerified = true;
     erpLast = order;
     const refs = lastResult && lastResult.document_refs || {};
-    const expected = String(refs.printed_sale_order || "").trim();
-    const customerPOConfirmed = expected && erpRows.some(row =>
-      String(row.customer_po || "").includes(expected));
-    const canBind = !expected || customerPOConfirmed;
-    const resultSet = erpRows.filter(row => /^FGKRS-\d{3}$/.test(String(row.fg || "")));
+    const printedOrder = String(refs.printed_sale_order || "").trim();
+    const project = String(refs.project_ref || "").trim().toUpperCase();
+    const customerPO = erpRows.map(row => String(row.customer_po || "").toUpperCase());
+    // For this customer, "69-0364" is a printed drawing reference,
+    // while JDE P4210 Customer PO contains project code "P690849".
+    const projectVerified = /^[A-Z0-9]+$/.test(project) && customerPO.some(value =>
+      new RegExp("(?:^|[^A-Z0-9])" + project + "(?:$|[^A-Z0-9])").test(value));
+    const printedOrderVerified = Boolean(printedOrder) && customerPO.some(value =>
+      value.includes(printedOrder.toUpperCase()));
+    const identityMatch = projectVerified || printedOrderVerified;
+    const fullyPaged = info.pagination_complete === true;
+    const canBind = fullyPaged && identityMatch && info.live === true;
+    erpVerified = canBind;
+    const supported = erpRows.map((row, index) => ({row,index})).filter(({row}) =>
+      /^FGKRS-(001|003|004)$/.test(String(row.fg || "")) &&
+      /^\d{5,}$/.test(String(row.related_wo || "")));
     const select = $("#erp-wo");
-    select.replaceChildren(new Option("เลือกรายการใน SO", ""));
+    select.replaceChildren(new Option("เลือกรายการ WO / FG ใน SO", ""));
     if (canBind) {
-      erpRows.forEach((row,index) => {
-        const text = "Line " + (row.line_no || "?") +
-          " · " + (row.fg || row.item_no || "ไม่พบ FG") +
-          " · WO " + (row.related_wo || "ยังไม่ระบุ") +
-          " · Qty " + (row.quantity || "?");
-        select.add(new Option(text, String(index)));
-      });
-      $("#erp-wo-field").hidden = erpRows.length === 0;
+      for (const {row, index} of supported) {
+        const line = String(row.line_no || "?").replace(/\.0+$/, "");
+        const label = (row.room_group ? row.room_group + " · " : "") +
+          "Line " + line + " · " + row.fg +
+          " · WO " + row.related_wo +
+          " · Qty " + (row.quantity || "?") +
+          (row.description ? " · " + row.description : "");
+        select.add(new Option(label, String(index)));
+      }
+      $("#erp-wo-field").hidden = !supported.length;
     }
-    updateERP(canBind ? "JDE อ่านได้ " + erpRows.length + " รายการ" : "JDE กับ PDF ยังไม่ตรงกัน",
-      canBind ? "พบรายการจริงใน Sales Order Inquiry แล้ว ให้เลือกรายการ WO/FG ที่ต้องการถอดแบบ" :
-      "อ่าน SO จาก JDE ได้ แต่เลข Sale Order ที่พิมพ์ใน PDF (" + expected +
-      ") ยังไม่ตรงกับ Customer PO ที่คืนจาก JDE จึงไม่ผูก FG อัตโนมัติ");
+    if (canBind) {
+      updateERP("JDE ตรงกับโครงการ · " + supported.length + " รายการ",
+        "ยืนยัน SO " + order + " กับโครงการ " + (projectVerified ? project : printedOrder) +
+        " จาก JDE แล้ว มี " + erpRows.length + " แถว (รวมหัวข้อกลุ่ม) · " +
+        supported.length + " รายการ FGKRS-001/003/004 ที่เลือกได้ ตรวจ WO และฝั่งห้องก่อนถอด Row 3");
+    } else if (!fullyPaged) {
+      updateERP("JDE โหลดข้อมูลไม่ครบ",
+        "อ่าน SO ได้ แต่ข้อมูล JDE ยังโหลดไม่ครบทุกหน้า จึงไม่อนุญาตเลือก FG/WO จนกว่าจะครบ");
+    } else {
+      updateERP("JDE กับ PDF ยังยืนยันไม่ตรง",
+        "อ่าน SO " + order + " จาก JDE ได้ แต่เลขโครงการ " + (project || "ไม่ระบุ") +
+        " และเลขอ้างอิงบน PDF " + (printedOrder || "ไม่ระบุ") +
+        " ยังไม่พบใน Customer PO ของ JDE จึงไม่ผูก FG/WO อัตโนมัติ");
+    }
   } catch (error) {
     if (id !== erpCounter) return;
     updateERP("ERP ยังไม่พร้อม", "ยังไม่สามารถอ่าน SO จาก JDE ได้: " + error.message);

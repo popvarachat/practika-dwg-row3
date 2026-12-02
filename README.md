@@ -61,9 +61,12 @@ open P4210 Sales Order Inquiry in the JDE browser window and press
 related WO and FG where available. If the PDF's printed Sale Order does not match
 JDE Customer PO, automatic FG binding is withheld. Multiple lines require selection.
 
-IMPORTANT: This adapter currently returns AUTH_REQUIRED on the development notebook
-because its Playwright browser is at the JDE sign-in page. Live JDE SO/WO matching
-has not yet been validated against an authenticated inquiry. Old collector snapshots
-are never represented as live ERP. The ERP connector does not resolve the separate
-CAD PLAN/ELEVATION/SECTION to Excel Row3 spatial association, so manufacturing
-rows remain blocked until that engineering mapping is verified.
+The notebook now has an authenticated, headed, persistent Playwright browser
+for a live JDE P4210 Sales Order Inquiry. It was verified to fetch all JDE
+grid pages and match an uploaded PDF's project code to the JDE Customer PO,
+without reading or writing JDE credentials. The app shows SO groups, FG,
+WO and ordered quantities in the verified result. The old collector snapshots
+are never represented as live ERP. JDE data may only populate source context:
+it cannot by itself resolve which dimension line in PLAN/ELEVATION/SECTION
+corresponds to an Excel Row3 cell. Therefore PDF dimension-to-Row3 extraction
+still requires engineering mapping and confirmation before manufacture.
