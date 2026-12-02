@@ -51,3 +51,18 @@ Newer PDF/ERP and spatial-dimension research code is safely preserved on
 backup/pre-present-20261202 in the relevant private/public GitHub repositories
 and in the earlier commit history. Main now intentionally excludes those later
 features for a focused demonstration.
+
+
+### One-click presentation URL
+
+On the notebook running CAD MCP, visit:
+http://127.0.0.1:8770/?v=20261202-present-auto&demo=1
+
+The demo=1 URL runs the synthetic DWG through the real local MCP
+automatically and renders the eight Row3 values without requiring a file
+selection or another click. It is clearly labelled DEMO/SYNTHETIC;
+these are NOT production data.
+
+Without demo=1, users can still upload their own DWG. Unrelated cabinet
+types such as FGCWCCF0411 are intentionally blocked until a matching
+engineering Excel workbook and interpretation rules are verified.

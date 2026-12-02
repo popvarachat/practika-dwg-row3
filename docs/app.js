@@ -359,4 +359,11 @@ $("#cancel-btn").addEventListener("click", () => {
 $("#copy-btn").addEventListener("click", copyRow);
 $("#csv-btn").addEventListener("click", exportCSV);
 $("#reset-btn").addEventListener("click", reset);
-connect();
+const presentationDemo = new URLSearchParams(location.search).get("demo") === "1";
+connect().then(ready => {
+  if (ready && presentationDemo && !selectedFile && !activeJob) {
+    loadDemo();
+  } else if (presentationDemo && !ready) {
+    message("Demo ต้องใช้ CAD MCP บน Notebook กรุณาเปิด Practika DWG Row3 แล้วรีเฟรช", "error");
+  }
+});
