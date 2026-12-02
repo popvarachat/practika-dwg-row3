@@ -99,6 +99,40 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;fl
 @media(max-width:870px){.layout{grid-template-columns:1fr}.shell{padding-top:26px}.hero h1{font-size:34px}.panel{padding:20px}.local-note{margin-top:18px}.helper{min-height:0}}
 @media(max-width:480px){.topbar{padding:12px 15px}.brand strong{font-size:16px}.brand small{font-size:9px}.tag{font-size:10px}.shell{padding:22px 13px}.hero h1{font-size:29px}.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.options summary span{display:block;margin:2px 0 0 18px}.result-actions button{flex:1}.result-top{align-items:flex-start}.result-state{padding:6px 9px;font-size:12px}}
 
-.demo-access{margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.demo-access button{padding:12px 16px;font-size:14px}
-.demo-access small{font-size:12px;color:#697f92;line-height:1.6;max-width:420px}
+.pdf-open{display:inline-block;margin-top:12px;font-size:14px;color:#1d6a8d;text-underline-offset:3px;line-height:1.7}
+.field-note{display:block;font-size:13px;color:var(--muted);font-weight:400;line-height:1.6;margin-top:7px}
+.source-note{margin:13px 0 0;color:#41637d;font-size:14px;line-height:1.7}
+.ocr-review{display:flex;gap:12px;align-items:flex-start;background:#fff8eb;border:1px solid #e6c98f;border-radius:9px;padding:14px;margin-bottom:14px;cursor:pointer;line-height:1.6}
+.ocr-review input{width:19px;height:19px;accent-color:#1a6782;flex:none;margin:2px 0 0}
+.ocr-review strong{display:block;color:#76521d;font-size:15px}
+.ocr-review small{display:block;font-size:14px;font-weight:400;color:#826b45;margin-top:3px}
+
+.page-selection{border:1px solid #92c4d4;border-left:5px solid #197187;background:#f0f9fc;border-radius:10px;padding:22px 24px;max-width:850px;margin:4px auto 10px}
+.page-selection h3{font-size:21px;line-height:1.5;margin:0 0 8px;color:#134b65}
+.page-selection p{font-size:16px;line-height:1.8;color:#365f74;margin:0 0 18px}
+.page-selection label{display:block;color:#1c5270;font-size:15px}
+.page-selection select{max-width:660px;border-color:#74adbf;font-size:16px;min-height:52px}
+
+.evidence.mapping-required{border-left:4px solid #bc8b34;background:#fff8eb;color:#73521f;font-size:16px;font-weight:650;padding:16px 18px;line-height:1.8}
+
+
+.dimension-review{margin:14px 0 16px;border:1px solid #dce5eb;border-radius:9px;padding:15px 17px;background:#fff}
+.dimension-review h3{margin:0 0 7px;font-size:17px;color:#194d65;line-height:1.5}
+.dimension-review p{font-size:13px;line-height:1.8;color:#506c80;margin:5px 0}
+.dimension-proposals{border-top:1px solid #e0e8ed;margin-top:12px;padding-top:11px}
+.dimension-proposals strong{font-size:14px;color:#2c6376}
+.dimension-page{border-top:1px solid #edf1f4;margin-top:12px;padding-top:11px}
+.dimension-page strong{font-size:13px;color:#3f6073;line-height:1.5}
+.dimension-page p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+
+.erp-panel{margin-top:15px;padding:17px;background:#f3f9fc;border:1px solid #c6dce7;border-radius:12px}
+.erp-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.erp-header strong{font-size:15px;color:#174a65}
+.erp-header span{color:#805b26;font-size:12px;font-weight:650}
+.erp-panel p{font-size:13px;line-height:1.7;color:#4b697d;margin:10px 0}
+.erp-panel .erp-refs{font-weight:600;color:#245e79}
+.erp-panel .erp-disclaimer{font-size:12px;color:#7d6a4e}
+.erp-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.erp-actions button{font-size:13px;padding:9px 12px}
+#erp-wo-field{display:block;margin:10px 0;font-size:13px}

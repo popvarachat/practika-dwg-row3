@@ -1,16 +1,26 @@
-# Practika DWG to Excel Row 3
+# Practika DWG / PDF to Excel Row 3
 
 Web app: https://popvarachat.github.io/practika-dwg-row3/
 
-Choose a DWG, analyze it, then copy the Row 3 values to Excel. The browser connects automatically to the installed local CAD service. There is no Pairing Key field.
+Choose a DWG or PDF, analyze it, then copy the Row 3 values to Excel. The browser connects automatically to the installed local CAD service. There is no Pairing Key field.
 
 ## Use on an installed workstation
 
 1. Open the **Practika DWG Row3** Windows Start menu shortcut. It starts the local services quietly and opens the app.
-2. Choose the DWG and press **วิเคราะห์และสร้าง Row 3**.
+2. Choose a DWG or PDF and press **วิเคราะห์และสร้าง Row 3**.
 3. Check the result, then copy to cell A3 or download CSV. Missing worksheet columns remain blank so the values stay aligned.
 
 The local application is also available at http://127.0.0.1:8770/ while its service is running. GitHub Pages provides the same frontend. A browser may request local-network access when using the GitHub URL.
+
+## PDF support
+
+PDF extraction currently maps explicitly labelled dimensions to Row3. Reading text or OCR successfully does not mean that dimensions beside drawing lines have been associated with PLAN, ELEVATION or SECTION views. That spatial mapping is not implemented yet. Selecting a page or FG does not fill this gap, and ERP integration alone cannot supply it. Unsupported drawing layouts return a clear reason and no guessed values.
+
+- PDF with native text is read directly and keeps page/bounding-box evidence.
+- Scanned PDF uses local Thai/English OCR. Check the values against the original PDF before including OCR values in CSV/copy.
+- Multi-page drawings request a page selection when more than one page is relevant. Values from separate pages are not mixed.
+- Use the local original-PDF link to inspect the selected source.
+- DWG/PDF size limit 25 MB; PDF limit 50 pages. Password-protected files must be unlocked before upload.
 
 ## How processing works
 
@@ -18,7 +28,7 @@ The local application is also available at http://127.0.0.1:8770/ while its serv
 - The private service invokes an actual MCP server on the same workstation.
 - When the measured extraction needs assistance, the installed MechVL local model can inspect a directly rendered CAD image and suggest dimension associations. No PDF preparation is needed.
 - Suggestions from the model remain marked for review and are not silently included in copied/exported values.
-- DWG uploads stay on the local workstation. Source drawings, customer data, models, and service credentials are not stored in this public repository.
+- DWG and PDF uploads stay on the local workstation. Source drawings, customer data, models, and service credentials are not stored in this public repository.
 
 ## Current scope
 
@@ -28,41 +38,60 @@ MechVL is a local assistance component. Large drawings are inspected through a b
 
 ## Repository contents
 
-This public repository contains only the static frontend. The local CAD/MCP engine is maintained privately. The installed workstation needs that engine, its dependencies and CAD converter; GitHub Pages alone does not run local Python or AI.
+This public repository contains only the static frontend. The local CAD/MCP engine is maintained privately. The installed workstation needs that engine and its dependencies. DWG input also needs the CAD converter; PDF input does not. GitHub Pages alone does not run local Python or AI.
+
+### Drawing-number evidence (December 2026)
+
+For drawing sheets with dimensions positioned beside PLAN, ELEVATION and SECTION linework, the app now shows printed numeric candidates grouped by PDF page, with a separate review-only suggestion when repeated height/leg numbers match a visible additive dimension chain. These are **not** populated Row3 cells and are never copied or exported. PDF point coordinates are never treated as millimetres. A page can include multiple bathroom banks; the correct SO, FG, dimension role and room group still require verified association before Row3 export.
+
+The actual STD4 LFB25 workbook uses different meanings for the same cell addresses in different worksheets. On FGKRS-001, B3 is rear-recess room count, C3 overall height and D3 overall depth. On FGKRS-004, B3 is front-area length, C3 is the widest-room value with a related C4 value, and D3 is overall height. The engine must not reuse one sheet's field names in another. The FGKRS-004 Row3 export remains blocked because of the C4 dependency.
+
+## ERP JDE read-only link (December 2026)
+
+The local bridge supports authenticated POST /api/erp with status, open and lookup.
+It uses the existing notebook Playwright CLI session row3erp and the read-only
+Sales Order Inquiry P4210 screen. The user logs into JDE on the notebook independently;
+the app never handles passwords, cookies, login forms or write-back.
+
+A PDF may supply a printed customer Sale Order, project reference and product family.
+The filename may supply a candidate JDE order number. These are not ERP verified
+until live JDE inquiry rows are returned for the exact same order number. After login,
+open P4210 Sales Order Inquiry in the JDE browser window and press
+ตรวจ SO จาก JDE. The UI displays the retrieved SO lines, quantity,
+related WO and FG where available. If the PDF's printed Sale Order does not match
+JDE Customer PO, automatic FG binding is withheld. Multiple lines require selection.
+
+The notebook now has an authenticated, headed, persistent Playwright browser
+for a live JDE P4210 Sales Order Inquiry. It was verified to fetch all JDE
+grid pages and match an uploaded PDF's project code to the JDE Customer PO,
+without reading or writing JDE credentials. The app shows SO groups, FG,
+WO and ordered quantities in the verified result. The old collector snapshots
+are never represented as live ERP. JDE data may only populate source context:
+it cannot by itself resolve which dimension line in PLAN/ELEVATION/SECTION
+corresponds to an Excel Row3 cell. Therefore PDF dimension-to-Row3 extraction
+still requires engineering mapping and confirmation before manufacture.
 
 
-## Presentation version (2 December 2026)
+## Current live-PDF workflow — 2 December 2026
 
-The primary/main web app is restored to the original **DWG-only, automatic local
-MCP connection** that first displayed all 8 Row3 cells in a controlled test.
+The normal URL is **DWG / PDF real drawing upload**, with no Demo button or manual
+Pairing Key. Dropping or selecting a PDF starts actual extraction immediately
+from the uploaded PDF. When one sheet contains PLAN, ELEVATION and SECTION,
+that sheet is selected first; change pages with the visible selector.
 
-Use the button **ทดลอง Demo · แสดง Row 3 ทันที**. It loads a completely
-synthetic CAD file, sends it to the localhost CAD MCP analyzer and displays:
-A3=1, B3=1, C3=1915, D3=1600, F3=90, H3=190, I3=1090, M3=360.
-Clipboard/CSV preserve physical Excel columns A3:M3. A demo export is named
-ROW3_DEMO_NOT_FOR_PRODUCTION.csv.
+Real PDF native-text values can populate visible Row3 **review candidates**
+(A3 per-room rule, C3 overall height and F3 leg height in the validated
+five-page project sample) sourced from printed drawing evidence. They are
+marked as preliminary, cannot be copied/exported into Excel and are never
+approved for production until Engineering verifies the dimension association
+and FG/WO. Other cells stay blank rather than using a synthetic example.
+Optional live JDE P4210 context can crosscheck SO/FG/WO and dimension text,
+but absence of a signed-in JDE session does not prevent local PDF reading.
 
-The demonstration drawing has no real customer or production data and is
-**not suitable for manufacturing**. Real customer DWG files without matching
-FGKRS labels may still correctly return BLOCKED; this presentation demonstrates
-only the verified original extraction workflow.
+Existing supported DWG extraction still works with the native CAD reader.
+The legacy synthetic DWG is retained solely behind an explicit demo=1 query
+parameter for reproducible demonstrations; real files NEVER use that data.
 
-Newer PDF/ERP and spatial-dimension research code is safely preserved on
-backup/pre-present-20261202 in the relevant private/public GitHub repositories
-and in the earlier commit history. Main now intentionally excludes those later
-features for a focused demonstration.
-
-
-### One-click presentation URL
-
-On the notebook running CAD MCP, visit:
-http://127.0.0.1:8770/?v=20261202-present-auto&demo=1
-
-The demo=1 URL runs the synthetic DWG through the real local MCP
-automatically and renders the eight Row3 values without requiring a file
-selection or another click. It is clearly labelled DEMO/SYNTHETIC;
-these are NOT production data.
-
-Without demo=1, users can still upload their own DWG. Unrelated cabinet
-types such as FGCWCCF0411 are intentionally blocked until a matching
-engineering Excel workbook and interpretation rules are verified.
+Public GitHub pages contain UI source and the synthetic demo, never customer
+drawings, ERP records, model weights or credentials. Uploaded drawing bytes
+stay on the authorized local workstation.
