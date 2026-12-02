@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#133452">
   <title>Practika Engineering · DWG to Row 3</title>
   <meta name="description" content="แนบ Drawing DWG แล้วอ่านข้อมูลเฉพาะ Excel Row 3 ผ่าน CAD MCP และ AI ในเครื่อง">
-  <link rel="stylesheet" href="./style.css?v=20261201-auto">
-  <script src="./app.js?v=20261201-auto" defer></script>
+  <link rel="stylesheet" href="./style.css?v=20261202-present">
+  <script src="./app.js?v=20261202-present" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -32,6 +32,10 @@
           <span class="choose">เลือกไฟล์ DWG</span>
         </label>
         <input type="file" id="dwg-file" accept=".dwg,application/acad,application/x-acad" hidden>
+        <div class="demo-access">
+          <button type="button" id="demo-btn" class="secondary">ทดลอง Demo · แสดง Row 3 ทันที</button>
+          <small>ไฟล์ DWG สังเคราะห์สำหรับการนำเสนอเท่านั้น ไม่ใช่แบบลูกค้าหรือข้อมูลผลิตจริง</small>
+        </div>
         <details class="options">
           <summary>รายละเอียดแบบ <span>เลือกเพิ่มเมื่อจำเป็น</span></summary>
           <div class="form-grid">

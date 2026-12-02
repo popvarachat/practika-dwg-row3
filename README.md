@@ -29,3 +29,25 @@ MechVL is a local assistance component. Large drawings are inspected through a b
 ## Repository contents
 
 This public repository contains only the static frontend. The local CAD/MCP engine is maintained privately. The installed workstation needs that engine, its dependencies and CAD converter; GitHub Pages alone does not run local Python or AI.
+
+
+## Presentation version (2 December 2026)
+
+The primary/main web app is restored to the original **DWG-only, automatic local
+MCP connection** that first displayed all 8 Row3 cells in a controlled test.
+
+Use the button **ทดลอง Demo · แสดง Row 3 ทันที**. It loads a completely
+synthetic CAD file, sends it to the localhost CAD MCP analyzer and displays:
+A3=1, B3=1, C3=1915, D3=1600, F3=90, H3=190, I3=1090, M3=360.
+Clipboard/CSV preserve physical Excel columns A3:M3. A demo export is named
+ROW3_DEMO_NOT_FOR_PRODUCTION.csv.
+
+The demonstration drawing has no real customer or production data and is
+**not suitable for manufacturing**. Real customer DWG files without matching
+FGKRS labels may still correctly return BLOCKED; this presentation demonstrates
+only the verified original extraction workflow.
+
+Newer PDF/ERP and spatial-dimension research code is safely preserved on
+backup/pre-present-20261202 in the relevant private/public GitHub repositories
+and in the earlier commit history. Main now intentionally excludes those later
+features for a focused demonstration.

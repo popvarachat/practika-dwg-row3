@@ -5,6 +5,7 @@
 const LOCAL_ORIGIN = ["127.0.0.1", "localhost"].includes(location.hostname);
 const API = LOCAL_ORIGIN ? "" : "http://127.0.0.1:8770";
 const MAX_BYTES = 25 * 1024 * 1024;
+const DEMO_NAME = "DEMO_SYNTHETIC_FGKRS-001_STD5.dwg";
 const NAMES = {
   A3: "จำนวนห้อง", B3: "ห้องหลบบาร์", C3: "สูงรวม", D3: "ลึกรวม",
   F3: "สูงขา", H3: "บ่าหลบแนวนอน", I3: "บ่าหลบแนวตั้ง", M3: "แผ่นหน้า"
@@ -22,6 +23,7 @@ function message(text, type = "") {
 }
 function refreshAnalyze() {
   $("#analyze-btn").disabled = !selectedFile || Boolean(activeJob);
+  $("#demo-btn").disabled = Boolean(activeJob);
   $("#analyze-text").textContent = activeJob ? "กำลังอ่าน DWG และประมวลผลในเครื่อง…" : "วิเคราะห์และสร้าง Row 3";
   $("#cancel-btn").hidden = !activeJob;
   $("#analyze-btn").setAttribute("aria-busy", String(Boolean(activeJob)));
@@ -52,6 +54,29 @@ function invalidate() {
 function resetFileLabel() {
   $("#file-label").textContent = "คลิกเลือก หรือวางไฟล์ .dwg ที่นี่";
   $("#file-hint").textContent = "รองรับ AutoCAD DWG ขนาดไม่เกิน 25 MB";
+}
+function isDemoFile() {
+  return selectedFile && selectedFile.name === DEMO_NAME;
+}
+async function loadDemo() {
+  if (activeJob) return;
+  $("#demo-btn").disabled = true;
+  try {
+    const res = await fetch("./samples/" + DEMO_NAME, { cache: "no-store" });
+    if (!res.ok) throw new Error("โหลดไฟล์ทดสอบไม่สำเร็จ");
+    const bytes = await res.arrayBuffer();
+    if (bytes.byteLength < 100 || bytes.byteLength > 65536) throw new Error("ขนาดไฟล์ทดสอบผิดปกติ");
+    $("#standard").value = "STD5";
+    $("#fg").value = "FGKRS-001";
+    $("#so").value = "";
+    selectFile(new File([bytes], DEMO_NAME, { type: "application/acad" }));
+    message("กำลังใช้ DWG สังเคราะห์สำหรับสาธิต ไม่ใช่แบบงานจริง");
+    await analyze();
+  } catch (error) {
+    message("เปิด Demo ไม่สำเร็จ · " + error.message, "error");
+  } finally {
+    refreshAnalyze();
+  }
 }
 function selectFile(file) {
   invalidate();
@@ -121,7 +146,8 @@ function render(result) {
   $("#empty-state").hidden = true;
   $("#result-body").hidden = false;
   const blocked = result.status === "BLOCKED";
-  $("#result-state").textContent = blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
+  $("#result-state").textContent = isDemoFile() && !blocked ? "DEMO · Row 3" :
+    blocked ? "ยังสร้าง Row 3 ไม่ได้" : "ผลเบื้องต้น";
   $("#result-state").className = "result-state " + (blocked ? "warning" : "success");
   const cells = result.cells || {};
   const fieldNames = result.field_names || NAMES;
@@ -152,6 +178,10 @@ function render(result) {
       " ช่อง · คัดลอกเฉพาะค่าที่มีหลักฐาน โดยคงตำแหน่งคอลัมน์ Excel";
   const warnings = $("#warnings");
   warnings.replaceChildren();
+  if (isDemoFile()) {
+    warnings.appendChild(setElement("div",
+      "DEMO / SYNTHETIC TEST: ตัวเลขทั้งหมดมาจากไฟล์ DWG สังเคราะห์สำหรับสาธิต ไม่ใช่ผลตรวจงานลูกค้า ห้ามใช้ผลิตจริง"));
+  }
   for (const warning of Array.isArray(result.warnings) ? result.warnings : []) {
     warnings.appendChild(setElement("div", String(warning), blocked ? "blocked" : ""));
   }
@@ -190,7 +220,8 @@ function exportCSV() {
   const content = "\uFEFF" + row(data.columns) + "\r\n" + row(data.accepted) + "\r\n";
   const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
-  link.href = url; link.download = "ROW3_Engineer_Review.csv"; link.click();
+  link.href = url; link.download = isDemoFile() ?
+    "ROW3_DEMO_NOT_FOR_PRODUCTION.csv" : "ROW3_Engineer_Review.csv"; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1800);
   message("ดาวน์โหลด CSV แล้ว ค่าว่างและตำแหน่งคอลัมน์ถูกเก็บไว้ครบ", "success");
 }
@@ -302,6 +333,7 @@ function reset() {
   message("เลือก DWG ใหม่เพื่อวิเคราะห์");
   refreshAnalyze();
 }
+$("#demo-btn").addEventListener("click", loadDemo);
 $("#dwg-file").addEventListener("change", event => selectFile(event.target.files[0]));
 const drop = $("#drop-zone");
 drop.addEventListener("keydown", event => {
