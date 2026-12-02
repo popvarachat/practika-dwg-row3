@@ -124,3 +124,15 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:10px;fl
 .dimension-page{border-top:1px solid #edf1f4;margin-top:12px;padding-top:11px}
 .dimension-page strong{font-size:13px;color:#3f6073;line-height:1.5}
 .dimension-page p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+
+.erp-panel{margin-top:15px;padding:17px;background:#f3f9fc;border:1px solid #c6dce7;border-radius:12px}
+.erp-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.erp-header strong{font-size:15px;color:#174a65}
+.erp-header span{color:#805b26;font-size:12px;font-weight:650}
+.erp-panel p{font-size:13px;line-height:1.7;color:#4b697d;margin:10px 0}
+.erp-panel .erp-refs{font-weight:600;color:#245e79}
+.erp-panel .erp-disclaimer{font-size:12px;color:#7d6a4e}
+.erp-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.erp-actions button{font-size:13px;padding:9px 12px}
+#erp-wo-field{display:block;margin:10px 0;font-size:13px}

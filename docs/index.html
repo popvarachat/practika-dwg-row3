@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#133452">
   <title>Practika Engineering · DWG / PDF to Row 3</title>
   <meta name="description" content="แนบ Drawing DWG หรือ PDF แล้วอ่านข้อมูลเฉพาะ Excel Row 3 ผ่าน CAD MCP และ AI ในเครื่อง">
-  <link rel="stylesheet" href="./style.css?v=20261202-spatialreview">
-  <script src="./app.js?v=20261202-spatialreview" defer></script>
+  <link rel="stylesheet" href="./style.css?v=20261202-jde-readonly">
+  <script src="./app.js?v=20261202-jde-readonly" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -51,6 +51,22 @@
             </label>
           </div>
         </details>
+        <section id="erp-panel" class="erp-panel" hidden aria-label="ข้อมูลจาก ERP JDE">
+          <div class="erp-header">
+            <strong>ตรวจ ERP / JDE — อ่านอย่างเดียว</strong>
+            <span id="erp-state">ยังไม่ได้ตรวจ ERP</span>
+          </div>
+          <p id="erp-refs" class="erp-refs"></p>
+          <p id="erp-message">เชื่อม SO → WO → FG ก่อนใช้ข้อมูลถอดแบบ</p>
+          <div class="erp-actions">
+            <button type="button" class="secondary" id="erp-check">ตรวจ SO จาก JDE</button>
+            <button type="button" class="quiet" id="erp-open" hidden>เปิด JDE เพื่อล็อกอิน</button>
+          </div>
+          <label id="erp-wo-field" hidden>รายการ WO/FG ที่ยืนยันจาก JDE
+            <select id="erp-wo"><option value="">เลือกรายการใน SO</option></select>
+          </label>
+          <p class="erp-disclaimer">ข้อมูลจากชื่อไฟล์และจาก PDF ยังไม่ใช่ผลยืนยัน ERP จนกว่า JDE จะคืนรายการจริง</p>
+        </section>
       </section>
       <section class="panel bridge-panel" aria-labelledby="bridge-heading">
         <div class="panel-head"><div><h2 id="bridge-heading">วิเคราะห์แบบ</h2><p>อ่านขนาด ข้อความ และหลักฐานจากแบบ</p></div></div>

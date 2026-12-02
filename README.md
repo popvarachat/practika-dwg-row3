@@ -45,3 +45,25 @@ This public repository contains only the static frontend. The local CAD/MCP engi
 For drawing sheets with dimensions positioned beside PLAN, ELEVATION and SECTION linework, the app now shows printed numeric candidates grouped by PDF page, with a separate review-only suggestion when repeated height/leg numbers match a visible additive dimension chain. These are **not** populated Row3 cells and are never copied or exported. PDF point coordinates are never treated as millimetres. A page can include multiple bathroom banks; the correct SO, FG, dimension role and room group still require verified association before Row3 export.
 
 The actual STD4 LFB25 workbook uses different meanings for the same cell addresses in different worksheets. On FGKRS-001, B3 is rear-recess room count, C3 overall height and D3 overall depth. On FGKRS-004, B3 is front-area length, C3 is the widest-room value with a related C4 value, and D3 is overall height. The engine must not reuse one sheet's field names in another. The FGKRS-004 Row3 export remains blocked because of the C4 dependency.
+
+## ERP JDE read-only link (December 2026)
+
+The local bridge supports authenticated POST /api/erp with status, open and lookup.
+It uses the existing notebook Playwright CLI session row3erp and the read-only
+Sales Order Inquiry P4210 screen. The user logs into JDE on the notebook independently;
+the app never handles passwords, cookies, login forms or write-back.
+
+A PDF may supply a printed customer Sale Order, project reference and product family.
+The filename may supply a candidate JDE order number. These are not ERP verified
+until live JDE inquiry rows are returned for the exact same order number. After login,
+open P4210 Sales Order Inquiry in the JDE browser window and press
+ตรวจ SO จาก JDE. The UI displays the retrieved SO lines, quantity,
+related WO and FG where available. If the PDF's printed Sale Order does not match
+JDE Customer PO, automatic FG binding is withheld. Multiple lines require selection.
+
+IMPORTANT: This adapter currently returns AUTH_REQUIRED on the development notebook
+because its Playwright browser is at the JDE sign-in page. Live JDE SO/WO matching
+has not yet been validated against an authenticated inquiry. Old collector snapshots
+are never represented as live ERP. The ERP connector does not resolve the separate
+CAD PLAN/ELEVATION/SECTION to Excel Row3 spatial association, so manufacturing
+rows remain blocked until that engineering mapping is verified.

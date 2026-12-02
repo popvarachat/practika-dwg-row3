@@ -123,6 +123,7 @@ function selectFile(file) {
   selectedFile = null;
   resetFileLabel();
   resetPDFFile();
+  resetERP();
   refreshAIStatus();
   if (!file) return refreshAnalyze();
   if (!/\.(dwg|pdf)$/i.test(file.name)) {
@@ -134,6 +135,9 @@ function selectFile(file) {
     return refreshAnalyze();
   }
   selectedFile = file;
+  const soHint = /^so[-_\s]?(\d{5,9})(?:\b|[._-])/i.exec(file.name);
+  if (soHint && !$("#so").value.trim()) $("#so").value = soHint[1];
+  resetERP(true);
   refreshAIStatus();
   const pdf = file.name.toLowerCase().endsWith(".pdf");
   $("#file-type-art").textContent = pdf ? "PDF" : "DWG";
@@ -453,6 +457,8 @@ async function analyze() {
     if (!output.response.ok) throw new Error(output.data.error || "ประมวลผลไม่สำเร็จ");
     if (!output.data.cells || typeof output.data.cells !== "object") throw new Error("ผลลัพธ์ไม่มีข้อมูล Row 3");
     render(output.data);
+    showDocumentRefs(output.data);
+    if ($("#so").value.trim()) void lookupERP(true);
     message(output.data.status === "PAGE_SELECTION_REQUIRED" ?
       "ยังไม่ได้วิเคราะห์หน้าแบบ เลือกหน้า PDF ในกล่องด้านล่างเพื่อเริ่มอ่านหน้านั้นอัตโนมัติ" :
       isBlocked(output.data) ? "ยังสร้าง Row 3 จากแบบนี้ไม่ได้ โปรดดูรายละเอียดด้านล่าง" :
@@ -467,7 +473,129 @@ async function analyze() {
     if (current()) { activeJob = null; refreshAnalyze(); }
   }
 }
+let erpRows = [], erpVerified = false, erpCounter = 0, erpLast = null;
+function updateERP(status, description, needsLogin = false) {
+  $("#erp-state").textContent = status;
+  $("#erp-message").textContent = description;
+  $("#erp-open").hidden = !needsLogin;
+  $("#erp-check").disabled = false;
+}
+function showDocumentRefs(result) {
+  const refs = result && result.document_refs;
+  if (!refs || typeof refs !== "object") return;
+  const tokens = [];
+  if (refs.printed_sale_order) tokens.push("เลขบน PDF: " + refs.printed_sale_order);
+  if (refs.project_ref) tokens.push("โครงการ: " + refs.project_ref);
+  if (refs.product_family) tokens.push("ระบบ: " + refs.product_family);
+  if (refs.printed_standard) tokens.push(refs.printed_standard);
+  const candidate = String(refs.jde_order_candidate || $("#so").value || "").trim();
+  if (candidate) tokens.push("SO สำหรับค้น JDE: " + candidate + " (ยังไม่ยืนยัน)");
+  $("#erp-refs").textContent = tokens.join(" · ");
+}
+function resetERP(show = false) {
+  erpCounter += 1;
+  erpRows = []; erpVerified = false; erpLast = null;
+  $("#erp-panel").hidden = !show;
+  $("#erp-wo-field").hidden = true;
+  $("#erp-wo").replaceChildren(new Option("เลือกรายการใน SO", ""));
+  $("#erp-refs").textContent = "";
+  updateERP("ยังไม่ได้ตรวจ ERP", "หลังวิเคราะห์ไฟล์ ระบบจะตรวจข้อมูล SO จาก JDE โดยไม่แก้ไข ERP");
+}
+async function erpRequest(action, orderNo = "") {
+  const token = await getSession();
+  let answer;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    answer = await requestJSON("/api/erp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Row3-Session": attempt ? await getSession(undefined, true) : token },
+      body: JSON.stringify({ action, order_no: orderNo })
+    }, action === "lookup" ? 60000 : 20000);
+    if (answer.response.status !== 401) break;
+  }
+  if (!answer.response.ok) throw new Error(answer.data.status || "ERP request failed");
+  return answer.data;
+}
+async function lookupERP(silent = false) {
+  if (!selectedFile) return;
+  const order = $("#so").value.trim().replace(/^SO[-_\s]*/i, "");
+  const id = ++erpCounter;
+  $("#erp-panel").hidden = false;
+  $("#erp-check").disabled = true;
+  $("#erp-wo-field").hidden = true;
+  $("#erp-state").textContent = "กำลังตรวจ JDE…";
+  if (!/^\d{5,9}$/.test(order)) {
+    updateERP("ยังไม่มี SO", "ใส่เลข SO ของ JDE (5–9 หลัก) หรือแนบไฟล์ที่มีเลข SO ในชื่อไฟล์");
+    return;
+  }
+  if (silent && erpLast === order && erpVerified) { $("#erp-check").disabled = false; return; }
+  try {
+    const info = await erpRequest("lookup", order);
+    if (id !== erpCounter) return;
+    const status = String(info.status || "UNKNOWN");
+    if (status === "AUTH_REQUIRED" || status === "SESSION_NOT_OPEN" ||
+        status === "BROWSER_UNAVAILABLE") {
+      updateERP("JDE ยังไม่ได้ล็อกอิน",
+        "ต้องเข้าสู่ระบบ JDE บน NB ก่อน จึงจะอ่าน SO/WO/FG จาก ERP ได้ ไม่ใช่ปัญหา CAD MCP", true);
+      return;
+    }
+    if (status === "INQUIRY_NOT_OPEN" || status === "FRAME_UNAVAILABLE") {
+      updateERP("ยังไม่เปิด P4210",
+        "เข้าสู่ระบบ JDE แล้วเปิดเมนู Sales Order Inquiry (P4210) จากนั้นกดตรวจ SO อีกครั้ง", true);
+      return;
+    }
+    if (status !== "LIVE_ROWS" || !Array.isArray(info.rows) || !info.rows.length) {
+      updateERP("ยังไม่ยืนยัน ERP", status === "NO_MATCH_OR_QUERY_TIMEOUT" ?
+        "ไม่พบ SO หรือหมดเวลาตรวจ JDE: " + order : "JDE ไม่คืนรายการที่ยืนยันได้: " + status);
+      return;
+    }
+    erpRows = info.rows;
+    erpVerified = true;
+    erpLast = order;
+    const refs = lastResult && lastResult.document_refs || {};
+    const expected = String(refs.printed_sale_order || "").trim();
+    const customerPOConfirmed = expected && erpRows.some(row =>
+      String(row.customer_po || "").includes(expected));
+    const canBind = !expected || customerPOConfirmed;
+    const resultSet = erpRows.filter(row => /^FGKRS-\d{3}$/.test(String(row.fg || "")));
+    const select = $("#erp-wo");
+    select.replaceChildren(new Option("เลือกรายการใน SO", ""));
+    if (canBind) {
+      erpRows.forEach((row,index) => {
+        const text = "Line " + (row.line_no || "?") +
+          " · " + (row.fg || row.item_no || "ไม่พบ FG") +
+          " · WO " + (row.related_wo || "ยังไม่ระบุ") +
+          " · Qty " + (row.quantity || "?");
+        select.add(new Option(text, String(index)));
+      });
+      $("#erp-wo-field").hidden = erpRows.length === 0;
+    }
+    updateERP(canBind ? "JDE อ่านได้ " + erpRows.length + " รายการ" : "JDE กับ PDF ยังไม่ตรงกัน",
+      canBind ? "พบรายการจริงใน Sales Order Inquiry แล้ว ให้เลือกรายการ WO/FG ที่ต้องการถอดแบบ" :
+      "อ่าน SO จาก JDE ได้ แต่เลข Sale Order ที่พิมพ์ใน PDF (" + expected +
+      ") ยังไม่ตรงกับ Customer PO ที่คืนจาก JDE จึงไม่ผูก FG อัตโนมัติ");
+  } catch (error) {
+    if (id !== erpCounter) return;
+    updateERP("ERP ยังไม่พร้อม", "ยังไม่สามารถอ่าน SO จาก JDE ได้: " + error.message);
+  }
+}
+async function openERP() {
+  $("#erp-open").disabled = true;
+  try {
+    const info = await erpRequest("open");
+    if (info.opened || info.status === "AUTH_REQUIRED") {
+      updateERP("รอล็อกอิน JDE",
+        "หน้า JDE เปิดบน NB แล้ว ให้ลงชื่อเข้าใช้ในหน้าต่างนั้นด้วยบัญชีของคุณ และเปิด Sales Order Inquiry (P4210) จากนั้นกลับมาตรวจ SO", true);
+    } else if (info.status === "INQUIRY_READY") {
+      updateERP("JDE พร้อม", "เปิด Sales Order Inquiry แล้ว กดตรวจ SO ได้เลย");
+    } else {
+      updateERP("ตรวจ JDE", "เปิด/กลับไปหน้าต่าง JDE บน NB และเข้าสู่ระบบก่อน", true);
+    }
+  } catch {
+    updateERP("ยังเปิด JDE ไม่สำเร็จ", "โปรดเปิด JDE ผ่านระบบบริษัทบน NB แล้วลองตรวจอีกครั้ง", true);
+  } finally { $("#erp-open").disabled = false; }
+}
 function reset() {
+  resetERP();
   invalidate();
   selectedFile = null;
   $("#dwg-file").value = "";
@@ -505,6 +633,21 @@ $("#pdf-reviewed").addEventListener("change", () => {
     "ค่าจาก OCR จะยังไม่รวมในการส่งออก");
 });
 $("#connect-btn").addEventListener("click", () => connect(false));
+$("#erp-check").addEventListener("click", () => lookupERP());
+$("#erp-open").addEventListener("click", openERP);
+$("#erp-wo").addEventListener("change", (event) => {
+  const n = Number(event.target.value);
+  if (!Number.isInteger(n) || event.target.value === "" || !erpVerified) return;
+  const row = erpRows[n];
+  if (!row || !/^FGKRS-(001|003|004)$/.test(String(row.fg || ""))) {
+    updateERP("ไม่รองรับ FG", "JDE คืนรายการจริง แต่ยังไม่มี Row 3 Template ที่รองรับ FG นี้");
+    return;
+  }
+  $("#fg").value = row.fg;
+  invalidate();
+  updateERP("เลือก " + row.fg, "WO " + (row.related_wo || "ยังไม่ระบุ") +
+    " · ระบบกำหนด FG ตามรายการจาก JDE แล้ว กดวิเคราะห์ใหม่เพื่อใช้แม่แบบนั้น");
+});
 $("#analyze-btn").addEventListener("click", () => {
   if (lastResult && lastResult.status === "PAGE_SELECTION_REQUIRED") { focusPageSelection(); return; }
   analyze();
